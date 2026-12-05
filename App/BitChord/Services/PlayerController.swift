@@ -1005,6 +1005,19 @@ final class PlayerController {
         heldStreamOrder = heldStreamOrder.filter { heldStreams[$0] != nil }
     }
 
+    // MARK: - Bass beat
+
+    /// The newest bass beat either deck has heard, as ``BassOnsetDetector/Event/packed`` (its
+    /// time in the high bits, so the larger is the newer); 0 for none. Only while
+    /// ``setBassListening(_:)`` is on, and only for audio that passes through the DSP tap: a
+    /// bit-transparent lossless item or a Dolby Atmos one plays with no tap, so it has no beats.
+    var latestBassEvent: UInt64 { processors.map(\.latestBassEvent).max() ?? 0 }
+
+    /// Turns the beat detector on while something is drawing it, off otherwise.
+    func setBassListening(_ listening: Bool) {
+        for processor in processors { processor.setBassListening(listening) }
+    }
+
     // MARK: - Settings → engine
 
     private func bindSettings() {

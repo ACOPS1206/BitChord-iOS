@@ -35,6 +35,8 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     public let transition: TransitionFilterProcessor
     public let silenceDetector: SilenceDetector
     public let loudness: LoudnessNormalizer
+    /// Listens for the bass beat after every other stage, changing nothing. Off until switched on.
+    public let bass: BassOnsetDetector
 
     struct Format {
         var sampleRate: Double = 0
@@ -60,12 +62,14 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
                 equalizer: EqualizerProcessor = EqualizerProcessor(),
                 transition: TransitionFilterProcessor = TransitionFilterProcessor(),
                 silenceDetector: SilenceDetector = SilenceDetector(),
-                loudness: LoudnessNormalizer = LoudnessNormalizer()) {
+                loudness: LoudnessNormalizer = LoudnessNormalizer(),
+                bass: BassOnsetDetector = BassOnsetDetector()) {
         self.spatial = spatial
         self.equalizer = equalizer
         self.transition = transition
         self.silenceDetector = silenceDetector
         self.loudness = loudness
+        self.bass = bass
         format = .allocate(capacity: 1)
         format.initialize(to: Format())
     }
@@ -109,6 +113,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         transition.configure(sampleRate: sampleRate, channelCount: channelCount)
         silenceDetector.configure(sampleRate: sampleRate, channelCount: channelCount)
         loudness.configure(sampleRate: sampleRate, channelCount: channelCount)
+        bass.configure(sampleRate: sampleRate, channelCount: channelCount)
         if channelCount != 2 {
             Self.log.info("DSP configured for \(channelCount) channel(s) at \(sampleRate) Hz; spatial widening needs stereo and stays off")
         }
@@ -137,6 +142,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
                 spatial.flush()
                 equalizer.flush()
                 transition.flush()
+                bass.flush()
             }
             format.pointee.nextSourceFrame = position + Int64(channels.frameCount)
         } else if expected >= 0 {
@@ -147,6 +153,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         transition.process(channels)
         silenceDetector.process(channels, sourceFramePosition: sourceFramePosition)
         loudness.process(channels)
+        bass.process(channels)
     }
 
     /// Runs the chain over Float32 samples in an `AudioBufferList` — what an
@@ -181,6 +188,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         transition.flush()
         silenceDetector.flush()
         loudness.flush()
+        bass.flush()
     }
 
     public func reset() {
@@ -191,6 +199,7 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         transition.reset()
         silenceDetector.reset()
         loudness.reset()
+        bass.reset()
     }
 }
 
