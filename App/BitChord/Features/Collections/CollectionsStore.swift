@@ -58,7 +58,13 @@ final class CollectionsStore {
                                           downloads: { [unowned model] in model.downloads },
                                           replayStats: { [unowned model] in model.replayStats },
                                           canvas: { [unowned model] in model.canvas })
-        var service: CollectionsService = live
+        var service: CollectionsService = SourceCollectionsService(
+            youTube: live,
+            likeState: model.likeState,
+            isJellyfinActive: { [unowned model] in model.isJellyfinActive },
+            jellyfin: { [unowned model] in model.jellyfinLibrary },
+            jellyfinUser: { [unowned model] in model.jellyfinCredentials?.username }
+        )
         #if DEBUG
         if CollectionsDemoService.isRequested { service = CollectionsDemoService(live: live, repository: model.repository) }
         #endif

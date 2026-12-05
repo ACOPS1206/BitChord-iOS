@@ -45,6 +45,8 @@ final class JellyfinConfigTests: XCTestCase {
         XCTAssertTrue(JellyfinConfig.isJellyfinId(id))
         XCTAssertEqual(JellyfinConfig.itemIdOf(id), "abc123")
         XCTAssertNil(JellyfinConfig.itemIdOf("jellyfin:"))
+        XCTAssertNil(JellyfinConfig.itemIdOf("jellyfin:album:abc123"), "a page's browse id is not a track")
+        XCTAssertFalse(JellyfinConfig.isJellyfinId("jellyfin:playlist:p1"))
         XCTAssertNil(JellyfinConfig.itemIdOf("webdav:https://x/y.mp3"))
         XCTAssertNil(JellyfinConfig.itemIdOf("dQw4w9WgXcQ"))
         XCTAssertFalse(WebDavConfig.isWebDavId(id))
@@ -358,7 +360,8 @@ final class JellyfinRepositoryTests: XCTestCase {
 
     func testARowCarriesTheServersTagsRatherThanAFileName() {
         let track = JellyfinClient.Track(id: "t1", name: "Night Drive", album: "Dusk", albumId: "al1", albumArtist: "Neon",
-                                         artists: ["Neon", "Guest"], runTimeTicks: 2_253_000_000, imageTag: nil, albumImageTag: "alb")
+                                         artists: ["Neon", "Guest"], runTimeTicks: 2_253_000_000, imageTag: nil, albumImageTag: "alb",
+                                         artistIds: ["ar1", "ar2"], playlistItemId: "entry1")
         let song = JellyfinRepository.song(for: track, root: root)
         XCTAssertEqual(song.videoId, "jellyfin:t1")
         XCTAssertEqual(song.title, "Night Drive")
@@ -368,8 +371,9 @@ final class JellyfinRepositoryTests: XCTestCase {
         XCTAssertEqual(song.localUri, "https://jf.example.com/Audio/t1/stream?static=true")
         XCTAssertEqual(song.playbackSource, "Jellyfin")
         XCTAssertEqual(song.playbackSourceId, LocalBrowseID.jellyfin)
-        XCTAssertNil(song.albumId, "the album page of a Jellyfin album is not a YouTube page")
-        XCTAssertNil(song.artistId)
+        XCTAssertEqual(song.albumId, "jellyfin:album:al1", "the row opens the server's album page")
+        XCTAssertEqual(song.artistId, "jellyfin:artist:ar1", "the first credited artist's page")
+        XCTAssertEqual(song.setVideoId, "entry1")
         XCTAssertFalse(song.isVideo)
     }
 

@@ -21,6 +21,17 @@ enum JellyfinText {
     static var subtitle: String { tr("jellyfin_subtitle") }
     static var notConfigured: String { tr("jellyfin_not_configured") }
     static var disconnect: String { tr("jellyfin_disconnect") }
+    static var shelfRecentlyAdded: String { tr("jellyfin_shelf_recently_added") }
+    static var shelfFavoriteSongs: String { tr("jellyfin_shelf_favorite_songs") }
+    static var shelfMostPlayed: String { tr("jellyfin_shelf_most_played") }
+    static var shelfAlbumsToExplore: String { tr("jellyfin_shelf_albums_to_explore") }
+    static var shelfFavoriteAlbums: String { tr("jellyfin_shelf_favorite_albums") }
+    static var shelfAppearsOn: String { tr("jellyfin_shelf_appears_on") }
+    static var shelfGenres: String { tr("jellyfin_shelf_genres") }
+    static var musicSource: String { tr("music_source_title") }
+    static var musicSourceYouTubeMusic: String { tr("music_source_youtube_music") }
+    static var musicSourceJellyfin: String { tr("music_source_jellyfin") }
+    static var musicSourceFooter: String { tr("music_source_footer") }
     static func testFailed(_ reason: String) -> String {
         String(format: tr("jellyfin_test_failed"), locale: LanguageBundle.locale, reason)
     }

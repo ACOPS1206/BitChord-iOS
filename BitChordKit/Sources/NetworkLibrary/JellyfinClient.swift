@@ -46,6 +46,14 @@ public struct JellyfinClient: Sendable {
         public var imageTag: String?
         /// The version tag of the album's cover, which most tracks use.
         public var albumImageTag: String?
+        /// The ids of the credited artists, in the order of ``artists``; empty when the server
+        /// didn't say. The first one is the artist page this track links to.
+        public var artistIds: [String]
+        /// Whether the signed-in user has favourited the track (the heart).
+        public var isFavorite: Bool
+        /// This row's own identity inside a playlist (the same track twice is two entries), which
+        /// removing it from the playlist needs. Only playlist listings carry it.
+        public var playlistItemId: String?
 
         public init(
             id: String,
@@ -56,7 +64,10 @@ public struct JellyfinClient: Sendable {
             artists: [String] = [],
             runTimeTicks: Int64? = nil,
             imageTag: String? = nil,
-            albumImageTag: String? = nil
+            albumImageTag: String? = nil,
+            artistIds: [String] = [],
+            isFavorite: Bool = false,
+            playlistItemId: String? = nil
         ) {
             self.id = id
             self.name = name
@@ -67,6 +78,9 @@ public struct JellyfinClient: Sendable {
             self.runTimeTicks = runTimeTicks
             self.imageTag = imageTag
             self.albumImageTag = albumImageTag
+            self.artistIds = artistIds
+            self.isFavorite = isFavorite
+            self.playlistItemId = playlistItemId
         }
 
         public var durationMillis: Int {
@@ -175,7 +189,7 @@ public struct JellyfinClient: Sendable {
             return request
         }
         guard (200...299).contains(response.statusCode) else { throw JellyfinError(Self.describe(status: response.statusCode)) }
-        guard let result = try? JSONDecoder().decode(ItemsResult.self, from: body) else {
+        guard let result = try? JSONDecoder().decode(JellyfinItemsResult.self, from: body) else {
             throw JellyfinError("The server's library answer was not understood")
         }
         // `received` is what the server sent, not what was kept: the total counts every item, so a
@@ -269,7 +283,7 @@ public struct JellyfinClient: Sendable {
     /// Runs a request that needs a session. A 401 means the kept token is no longer good (the
     /// server restarted its sessions, or the device was signed out from its dashboard): the kept
     /// session is dropped and the request is made once more under a new sign-in.
-    private func authorized(
+    func authorized(
         _ credentials: JellyfinCredentials,
         _ build: @Sendable (Session) throws -> URLRequest
     ) async throws -> (data: Data, response: HTTPURLResponse) {
@@ -286,14 +300,14 @@ public struct JellyfinClient: Sendable {
         throw JellyfinError("Not authorized")
     }
 
-    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (body, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw JellyfinError("Bad response") }
         return (body, http)
     }
 
     /// A request to `path` on the server, carrying the client identity but no token.
-    private func makeRequest(_ credentials: JellyfinCredentials, path: String, query: [URLQueryItem] = []) throws -> URLRequest {
+    func makeRequest(_ credentials: JellyfinCredentials, path: String, query: [URLQueryItem] = []) throws -> URLRequest {
         guard var components = URLComponents(string: credentials.rootUrl + path) else { throw JellyfinError("Bad server URL") }
         if !query.isEmpty { components.queryItems = query }
         guard let url = components.url else { throw JellyfinError("Bad server URL") }
@@ -351,54 +365,106 @@ private struct AuthenticationResult: Decodable {
     }
 }
 
-private struct ItemsResult: Decodable {
-    var items: [Item]
+/// A page of items as the server answers one.
+struct JellyfinItemsResult: Decodable {
+    var items: [JellyfinItem]
     var totalRecordCount: Int?
 
     enum CodingKeys: String, CodingKey {
         case items = "Items"
         case totalRecordCount = "TotalRecordCount"
     }
+}
 
-    /// One row of the answer. Every field but the id is optional, so a track with a missing tag
-    /// still decodes.
-    struct Item: Decodable {
-        var id: String
+/// One row of an answer. Every field but the id is optional, so an item with a missing tag still
+/// decodes.
+struct JellyfinItem: Decodable {
+    struct NameId: Decodable {
+        var id: String?
         var name: String?
-        var album: String?
-        var albumId: String?
-        var albumArtist: String?
-        var artists: [String]?
-        var runTimeTicks: Int64?
-        var imageTags: [String: String]?
-        var albumPrimaryImageTag: String?
-
         enum CodingKeys: String, CodingKey {
             case id = "Id"
             case name = "Name"
-            case album = "Album"
-            case albumId = "AlbumId"
-            case albumArtist = "AlbumArtist"
-            case artists = "Artists"
-            case runTimeTicks = "RunTimeTicks"
-            case imageTags = "ImageTags"
-            case albumPrimaryImageTag = "AlbumPrimaryImageTag"
         }
+    }
 
-        var track: JellyfinClient.Track? {
-            guard !id.isEmpty else { return nil }
-            return JellyfinClient.Track(
-                id: id,
-                name: name ?? "",
-                album: album,
-                albumId: albumId,
-                albumArtist: albumArtist,
-                artists: artists ?? [],
-                runTimeTicks: runTimeTicks,
-                imageTag: imageTags?["Primary"],
-                albumImageTag: albumPrimaryImageTag
-            )
+    struct UserData: Decodable {
+        var isFavorite: Bool?
+        var playCount: Int?
+        enum CodingKeys: String, CodingKey {
+            case isFavorite = "IsFavorite"
+            case playCount = "PlayCount"
         }
+    }
+
+    var id: String
+    var name: String?
+    var type: String?
+    var album: String?
+    var albumId: String?
+    var albumArtist: String?
+    var artists: [String]?
+    var artistItems: [NameId]?
+    var runTimeTicks: Int64?
+    var imageTags: [String: String]?
+    var albumPrimaryImageTag: String?
+    var productionYear: Int?
+    var childCount: Int?
+    var overview: String?
+    var userData: UserData?
+    var playlistItemId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "Id"
+        case name = "Name"
+        case type = "Type"
+        case album = "Album"
+        case albumId = "AlbumId"
+        case albumArtist = "AlbumArtist"
+        case artists = "Artists"
+        case artistItems = "ArtistItems"
+        case runTimeTicks = "RunTimeTicks"
+        case imageTags = "ImageTags"
+        case albumPrimaryImageTag = "AlbumPrimaryImageTag"
+        case productionYear = "ProductionYear"
+        case childCount = "ChildCount"
+        case overview = "Overview"
+        case userData = "UserData"
+        case playlistItemId = "PlaylistItemId"
+    }
+
+    var track: JellyfinClient.Track? {
+        guard !id.isEmpty else { return nil }
+        return JellyfinClient.Track(
+            id: id,
+            name: name ?? "",
+            album: album,
+            albumId: albumId,
+            albumArtist: albumArtist,
+            artists: artists ?? [],
+            runTimeTicks: runTimeTicks,
+            imageTag: imageTags?["Primary"],
+            albumImageTag: albumPrimaryImageTag,
+            artistIds: (artistItems ?? []).compactMap(\.id),
+            isFavorite: userData?.isFavorite ?? false,
+            playlistItemId: playlistItemId
+        )
+    }
+
+    /// The album, artist, playlist or genre this row is; nil for a track or anything else.
+    var entity: JellyfinClient.Entity? {
+        guard !id.isEmpty, let kind = JellyfinClient.Entity.Kind(type: type) else { return nil }
+        return JellyfinClient.Entity(
+            id: id,
+            kind: kind,
+            name: name ?? "",
+            albumArtist: albumArtist ?? artists?.first,
+            year: productionYear,
+            childCount: childCount,
+            imageTag: imageTags?["Primary"],
+            overview: overview,
+            isFavorite: userData?.isFavorite ?? false
+        )
     }
 }
 

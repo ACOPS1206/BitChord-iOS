@@ -53,7 +53,7 @@ struct SearchScreen: View {
         .navigationTitle(L10n.search)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if search.catalog == nil { search.catalog = model.repository }
+            if search.catalog == nil { search.catalog = model.catalog }
             #if DEBUG
             if let text = BrowseDebugLaunch.take("typing:") { search.onQueryChange(text) }
             #endif
@@ -63,6 +63,8 @@ struct SearchScreen: View {
         // the way Android's `LaunchedEffect(focusRequested)` does. `.onChange` alone missed the
         // first tap: the screen is created in the same update, so the request looked unchanged.
         .task(id: model.router.searchFocusRequest) { fieldFocused = true }
+        // Another music source searches another catalogue: what was typed or found belongs to the old one.
+        .onChange(of: model.catalogKey) { _, _ in search.replaceCatalog(model.catalog) }
         .task(id: model.router.pendingSearch) { consumePendingSearch() }
         .onChange(of: search.results) { _, _ in playPendingIfReady() }
         // The real answer can be the very rows already up as a preview, so `results` doesn't change.
@@ -237,7 +239,7 @@ struct SearchScreen: View {
 
     /// A search handed over by a deep link or Siri: run it, and play the best match if asked.
     private func consumePendingSearch() {
-        if search.catalog == nil { search.catalog = model.repository }
+        if search.catalog == nil { search.catalog = model.catalog }
         guard let pending = model.router.pendingSearch else { return }
         model.router.pendingSearch = nil
         fieldFocused = false

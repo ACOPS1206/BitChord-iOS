@@ -1,6 +1,7 @@
 import BitChordCore
 import Downloads
 import InnerTube
+import NetworkLibrary
 import Playback
 import PlaybackPolicy
 import SwiftUI
@@ -37,6 +38,13 @@ struct SongActionsSheet: View {
     /// A local file or a finished download has no YouTube identity to rate, save, fetch again or
     /// share a link for.
     private var isOffline: Bool { song.localUri != nil }
+
+    /// A row of the Jellyfin server: rated by hearting it, which has no thumbs-down.
+    private var isJellyfinTrack: Bool { JellyfinConfig.isJellyfinId(song.videoId) }
+
+    private var canRate: Bool {
+        isJellyfinTrack ? model.jellyfinCredentials != nil : store.service.isSignedIn && !isOffline
+    }
 
     private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(links?.albumId) }
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(links?.artistId) }
@@ -80,7 +88,7 @@ struct SongActionsSheet: View {
 
         versionRows(palette: palette)
 
-        if store.service.isSignedIn && !isOffline {
+        if canRate {
             let status = player.likeStatus(of: song)
             let liked = status == .like
             let disliked = status == .dislike
@@ -91,13 +99,15 @@ struct SongActionsSheet: View {
                 let next = player.toggleLike(song)
                 Task { await store.ratingChanged(song.videoId, from: status, to: next) }
             }
-            SheetActionRow(symbol: disliked ? AppSymbol.dislikeFilled : AppSymbol.dislike,
-                           label: disliked ? L10n.undoDislike : L10n.dislike,
-                           tint: disliked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.dislike") {
-                Haptics.shared.play(disliked ? .toggleOff : .toggleOn)
-                // Disliking the song that is playing skips it (the player's DislikeSkipPolicy).
-                let next = player.toggleDislike(song)
-                Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+            if !isJellyfinTrack {
+                SheetActionRow(symbol: disliked ? AppSymbol.dislikeFilled : AppSymbol.dislike,
+                               label: disliked ? L10n.undoDislike : L10n.dislike,
+                               tint: disliked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.dislike") {
+                    Haptics.shared.play(disliked ? .toggleOff : .toggleOn)
+                    // Disliking the song that is playing skips it (the player's DislikeSkipPolicy).
+                    let next = player.toggleDislike(song)
+                    Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+                }
             }
             SheetActionRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, accent: palette.accentColor,
                            identifier: "songActions.addToPlaylist") {

@@ -253,6 +253,90 @@
         }
       }
     },
+    "jellyfin_shelf_albums_to_explore" : {
+      "comment" : "Home shelf (Jellyfin source): a random pick of albums.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums to explore"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_appears_on" : {
+      "comment" : "Artist page shelf (Jellyfin source): albums by others the artist plays on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appears on"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_favorite_albums" : {
+      "comment" : "Library shelf (Jellyfin source): the albums the listener hearted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorite albums"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_favorite_songs" : {
+      "comment" : "Home shelf (Jellyfin source): the songs the listener hearted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorite songs"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_genres" : {
+      "comment" : "Explore section heading (Jellyfin source): the server's genres.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_most_played" : {
+      "comment" : "Home shelf (Jellyfin source): songs by play count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most played"
+          }
+        }
+      }
+    },
+    "jellyfin_shelf_recently_added" : {
+      "comment" : "Home shelf (Jellyfin source): albums newest on the server first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently added"
+          }
+        }
+      }
+    },
     "jellyfin_subtitle" : {
       "comment" : "Subtitle of the Jellyfin card in the Library. Same wording as the WebDAV card.",
       "extractionState" : "manual",
@@ -453,6 +537,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法连接：%1$@"
+          }
+        }
+      }
+    },
+    "music_source_footer" : {
+      "comment" : "Footer under the music source choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home, Explore, Search, Library, History and the album, artist and playlist pages show one source at a time. Jellyfin needs a server set up below."
+          }
+        }
+      }
+    },
+    "music_source_jellyfin" : {
+      "comment" : "Music source choice. A product name; not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jellyfin"
+          }
+        }
+      }
+    },
+    "music_source_title" : {
+      "comment" : "Settings section: which service the whole app shows (YouTube Music or Jellyfin).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music source"
+          }
+        }
+      }
+    },
+    "music_source_youtube_music" : {
+      "comment" : "Music source choice. A product name; not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube Music"
           }
         }
       }

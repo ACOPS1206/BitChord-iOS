@@ -123,7 +123,7 @@ struct PlayerCredits: View {
             .id("\(song.title)\u{1F}\(song.artist)")
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")
-            if app.accounts.isSignedIn && song.localUri == nil {
+            if app.canRate(song) {
                 let liked = player.likeStatus(of: song) == .like
                 Button {
                     Haptics.shared.play(liked ? .toggleOff : .toggleOn)

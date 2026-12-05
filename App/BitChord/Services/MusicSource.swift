@@ -1,0 +1,69 @@
+import BitChordCore
+import Foundation
+import NetworkLibrary
+
+// The app's active music source: YouTube Music, or the listener's Jellyfin server. One setting
+// (`AppSettings.musicSource`) decides which of the two Home, Explore, Search, Library, History and
+// the album / artist / playlist pages show; the two are never blended. iOS-only: the Android app
+// has no Jellyfin source.
+
+extension AppModel {
+    /// Whether Jellyfin is the source in force (chosen, and with a server set up).
+    var isJellyfinActive: Bool { settings.activeMusicSource == .jellyfin }
+
+    /// The saved server's sign-in, nil until one is set up.
+    var jellyfinCredentials: JellyfinCredentials? { JellyfinCredentials(settings: settings) }
+
+    /// The saved server as a music catalogue, nil until one is set up.
+    var jellyfinLibrary: JellyfinMusicLibrary? { JellyfinMusicLibrary(settings: settings) }
+
+    /// What Home, Explore and Search read.
+    var catalog: BrowseCatalog {
+        if isJellyfinActive, let library = jellyfinLibrary { return JellyfinCatalog(library: library, likeState: likeState) }
+        return repository
+    }
+
+    /// Whether the heart is offered on `song`: a Jellyfin track needs the server, any other row a
+    /// YouTube sign-in (a file on this device has nothing to rate).
+    func canRate(_ song: Song) -> Bool {
+        if JellyfinConfig.isJellyfinId(song.videoId) { return jellyfinCredentials != nil }
+        return accounts.isSignedIn && song.localUri == nil
+    }
+
+    /// Who the screens' content belongs to: the signed-in YouTube listener, or the Jellyfin account
+    /// on its server. A change (switching source included) reloads the page.
+    var sourceListenerKey: String? {
+        if isJellyfinActive, let credentials = jellyfinCredentials {
+            return "jellyfin|\(credentials.rootUrl)|\(credentials.username)"
+        }
+        return accounts.listenerKey
+    }
+
+    /// Whether the source has a listener: a Jellyfin account always does (the server is set up);
+    /// YouTube Music needs its sign-in.
+    var sourceIsSignedIn: Bool { isJellyfinActive || accounts.isSignedIn }
+
+    /// Which catalogue Explore and Search are reading, so a switch reloads them. Unlike
+    /// ``sourceListenerKey`` it doesn't change when a YouTube listener signs in or out.
+    var catalogKey: String {
+        isJellyfinActive ? (sourceListenerKey ?? "jellyfin") : "youtube"
+    }
+}
+
+extension JellyfinCredentials {
+    /// The server saved in Settings, nil until one is set up.
+    init?(settings: AppSettings) {
+        guard settings.isJellyfinConfigured else { return nil }
+        let credentials = JellyfinCredentials(url: settings.jellyfinUrl, username: settings.jellyfinUsername, password: settings.jellyfinPassword)
+        guard credentials.isConfigured else { return nil }
+        self = credentials
+    }
+}
+
+extension JellyfinMusicLibrary {
+    /// The server saved in Settings as a music catalogue, nil until one is set up.
+    init?(settings: AppSettings) {
+        guard let credentials = JellyfinCredentials(settings: settings) else { return nil }
+        self.init(credentials: credentials, client: JellyfinClient())
+    }
+}

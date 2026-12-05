@@ -45,8 +45,11 @@ public enum JellyfinConfig {
         idPrefix + itemId
     }
 
+    /// Whether `videoId` is a Jellyfin *track*. Albums, artists, playlists and genres share the
+    /// `jellyfin:` prefix as browse ids (`jellyfin:album:<id>`); a server's item id is a plain GUID
+    /// with no colon, so a colon after the prefix marks a page, not a track.
     public static func isJellyfinId(_ videoId: String) -> Bool {
-        videoId.hasPrefix(idPrefix)
+        videoId.hasPrefix(idPrefix) && !videoId.dropFirst(idPrefix.count).contains(":")
     }
 
     /// The server's item id behind a track id, or nil for anything that isn't a Jellyfin track.

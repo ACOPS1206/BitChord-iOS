@@ -180,6 +180,7 @@ final class AppSettingsTests: XCTestCase {
         s.configureWebDAV(url: "https://dav.example.com/music", username: "me", password: "pw")
         s.configureSMB(host: "nas.local", share: "music", basePath: "flac", username: "me", password: "pw2")
         s.configureJellyfin(url: "https://jf.example.com/jellyfin", username: "listener", password: "pw3")
+        s.musicSource = .jellyfin
         s.lastfmEnabled = true
         s.lastfmUsername = "user"
         s.lastfmSessionKey = "session"
@@ -285,6 +286,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(r.jellyfinUrl, "https://jf.example.com/jellyfin")
         XCTAssertEqual(r.jellyfinUsername, "listener")
         XCTAssertEqual(r.jellyfinPassword, "pw3")
+        XCTAssertEqual(r.musicSource, .jellyfin)
         XCTAssertTrue(r.lastfmEnabled)
         XCTAssertEqual(r.lastfmUsername, "user")
         XCTAssertEqual(r.lastfmSessionKey, "session")
@@ -443,6 +445,16 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(s.isJellyfinConfigured)
         s.configureJellyfin(url: "https://jf.example.com", username: "", password: "")
         XCTAssertFalse(s.isJellyfinConfigured, "a sign-in needs a user name as well as an address")
+        XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "the default source is YouTube Music")
+        s.musicSource = .jellyfin
+        XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "Jellyfin chosen with no server set up is not in force")
+        s.configureJellyfin(url: "https://jf.example.com", username: "me", password: "x")
+        XCTAssertEqual(s.activeMusicSource, .jellyfin)
+        s.clearJellyfin()
+        XCTAssertEqual(s.musicSource, .jellyfin, "the choice is kept")
+        XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "but means nothing once the server is forgotten")
+        s.configureJellyfin(url: "https://jf.example.com", username: "me", password: "x")
+        XCTAssertEqual(s.activeMusicSource, .jellyfin, "and returns with the server")
         s.clearWebDAV()
         s.clearSMB()
         s.clearJellyfin()

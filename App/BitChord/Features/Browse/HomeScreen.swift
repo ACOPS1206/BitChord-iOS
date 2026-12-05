@@ -28,7 +28,7 @@ struct HomeScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.accounts.isSignedIn {
+                    if !model.sourceIsSignedIn {
                         SignInBanner { model.router.present(.googleSignIn) }
                             .padding(.bottom, 8)
                     }
@@ -64,7 +64,7 @@ struct HomeScreen: View {
                 .padding(.bottom, 16)
             }
             .refreshable {
-                await feed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
+                await feed.refresh(model.catalog, listener: model.sourceListenerKey, signedIn: model.sourceIsSignedIn)
             }
         }
         .navigationTitle(L10n.listenNow)
@@ -86,9 +86,10 @@ struct HomeScreen: View {
             }
             #endif
         }
-        .task(id: model.accounts.listenerKey) {
-            // A different listener (sign-in, profile switch, sign-out) gets their own feed.
-            guard !feed.isLoaded(for: model.accounts.listenerKey) else { return }
+        .task(id: model.sourceListenerKey) {
+            // A different listener (sign-in, profile switch, sign-out, or another music source)
+            // gets their own feed.
+            guard !feed.isLoaded(for: model.sourceListenerKey) else { return }
             reload()
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
@@ -143,9 +144,9 @@ struct HomeScreen: View {
     static let recentsTitle = "Recents"
 
     private func reload() {
-        let catalog = model.repository
-        let listener = model.accounts.listenerKey
-        let signedIn = model.accounts.isSignedIn
+        let catalog = model.catalog
+        let listener = model.sourceListenerKey
+        let signedIn = model.sourceIsSignedIn
         onScreen.removeAll()
         // Unstructured, like Android's viewModelScope: leaving the tab mid-load must not cancel
         // the requests and strand the page on its skeleton.
@@ -157,7 +158,7 @@ struct HomeScreen: View {
     private func loadMoreIfNearEnd() {
         guard !feed.loadingMore, feed.continuation != nil, let shelves = feed.state.value else { return }
         guard shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
-        let catalog = model.repository
+        let catalog = model.catalog
         Task { await feed.loadMore(catalog) }
     }
 

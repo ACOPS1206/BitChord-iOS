@@ -95,6 +95,7 @@ extension AppSettings {
         case smbUsername = "smb_username"
         case jellyfinUrl = "jellyfin_url"
         case jellyfinUsername = "jellyfin_username"
+        case musicSource = "music_source"
 
         // Scrobbling (keys and tokens are credentials, not here)
         case lastfmEnabled = "lastfm_enabled"
@@ -151,7 +152,7 @@ extension AppSettings {
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .searchHistory, .webdavUrl,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .jellyfinUrl,
-                 .jellyfinUsername, .lastfmUsername,
+                 .jellyfinUsername, .musicSource, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
                  .discordButton2Text:

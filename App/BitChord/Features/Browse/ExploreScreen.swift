@@ -31,7 +31,7 @@ struct ExploreScreen: View {
             }
             .padding(.bottom, 16)
         }
-        .refreshable { await explore.refresh(model.repository) }
+        .refreshable { await explore.refresh(model.catalog) }
         #if DEBUG
         .onChange(of: explore.state.value?.first?.items.first) { _, first in
             if let first, BrowseDebugLaunch.take("moodGenre") != nil { model.router.open(.moodGenre(first)) }
@@ -39,8 +39,9 @@ struct ExploreScreen: View {
         #endif
         .navigationTitle(L10n.explore)
         .navigationBarTitleDisplayMode(.large)
-        .task {
-            guard !explore.hasLoaded else { return }
+        // Another music source has its own categories.
+        .task(id: model.catalogKey) {
+            guard !explore.hasLoaded || explore.loadedKey != model.catalogKey else { return }
             reload()
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
@@ -49,9 +50,10 @@ struct ExploreScreen: View {
     }
 
     private func reload() {
-        let catalog = model.repository
+        let catalog = model.catalog
+        let key = model.catalogKey
         // Unstructured (Android's viewModelScope), so leaving the tab can't strand the skeleton.
-        Task { await explore.load(catalog) }
+        Task { await explore.load(catalog, key: key) }
     }
 }
 

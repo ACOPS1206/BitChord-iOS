@@ -89,6 +89,20 @@ struct SourcesList: View {
                     .moveDisabled(true)
             }
 
+            // Which service the whole app shows: Home, Explore, Search, Library, History and the
+            // album / artist / playlist pages read one at a time. Not part of the ranking above,
+            // which only orders where a YouTube Music song's audio is found.
+            SettingsGroup(header: JellyfinText.musicSource, footer: JellyfinText.musicSourceFooter) {
+                Picker(JellyfinText.musicSource, selection: $settings.musicSource) {
+                    ForEach(CatalogSource.allCases) { source in
+                        Text(source == .jellyfin ? JellyfinText.musicSourceJellyfin : JellyfinText.musicSourceYouTubeMusic).tag(source)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .sensoryFeedback(.selection, trigger: settings.musicSource)
+                .accessibilityIdentifier("sources.musicSource")
+            }
+
             // Personal libraries rather than catalogues: they hold the listener's own files and
             // take no part in the ranking above.
             RemoteLibrarySection(kind: .webDAV, tester: tester) { editingLibrary = .webDAV }
