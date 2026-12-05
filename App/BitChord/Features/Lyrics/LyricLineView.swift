@@ -15,12 +15,15 @@ import UIKit
 // fades them; only what moves with the clock (the sweep, the lift, the swell) is redrawn per frame,
 // and only on lines the clock is actually inside.
 
-/// How far the word being sung lifts off the line (WORD_RISE).
-private let wordRise: CGFloat = 3
-/// Extra room above a row holding a swelling letter, in rises (GROW_HEADROOM).
-private let growHeadroom: CGFloat = 3
-/// The sweep's leading edge fades over this rather than ending on a cut (WIPE_FEATHER).
-private let wipeFeather: CGFloat = 30
+/// How far a sung word lifts off the line, and stays (WORD_RISE; Apple Music's, read off a frame by
+/// frame comparison, is about two points, where Android's is three).
+private let wordRise: CGFloat = 2
+/// Extra room above a row holding a swelling letter, in rises (GROW_HEADROOM; the same nine
+/// points it was with three-point rises).
+private let growHeadroom: CGFloat = 4.5
+/// The sweep's leading edge fades over this rather than ending on a cut (WIPE_FEATHER; Android's
+/// is 30, Apple Music's a good deal tighter).
+private let wipeFeather: CGFloat = 18
 /// How far the bloom spreads off a letter (GLOW_RADIUS).
 private let glowRadius: CGFloat = 6
 
@@ -390,6 +393,17 @@ final class LyricLineUIView: UIView, LyricClockListener {
             }
             var flat: [Range<Int>] = []
             var at = row.characters.lowerBound
+            // Words that sit at the same height go down as one piece. Once risen a word stays risen,
+            // so by the end of a line nearly all of it is one run, not a draw per word.
+            var run: (range: Range<Int>, lift: CGFloat)?
+            func flushRun() {
+                guard let current = run else { return }
+                context.saveGState()
+                context.translateBy(x: 0, y: -current.lift * wordRise)
+                layout.draw(layout.glyphs(for: current.range), at: origin)
+                context.restoreGState()
+                run = nil
+            }
             for index in line.words.indices {
                 guard let span = line.wordSpans.kGetSafe(index) else { continue }
                 let start = max(span.lowerBound, row.characters.lowerBound)
@@ -397,9 +411,14 @@ final class LyricLineUIView: UIView, LyricClockListener {
                 guard start < end else { continue }
                 let held = line.growingAt(index).flatMap { position >= $0.startMs && position <= $0.restsAtMs ? $0 : nil }
                 let lift = CGFloat(line.wordLift(index, position))
-                if held == nil && lift <= 0.01 { continue }
-                if start > at { flat.append(at..<start) }
+                if held == nil && lift <= 0.01 {
+                    // Still on the floor, so it ends any run it sits after.
+                    flushRun()
+                    continue
+                }
                 if let held {
+                    flushRun()
+                    if start > at { flat.append(at..<start) }
                     let fall = CGFloat(line.wordFall(index, position))
                     let first = span.lowerBound
                     for char in start..<end {
@@ -415,16 +434,19 @@ final class LyricLineUIView: UIView, LyricClockListener {
                         layout.draw(layout.glyphs(for: char..<(char + 1)), at: origin)
                         context.restoreGState()
                     }
+                } else if let current = run, abs(current.lift - lift) < 0.001 {
+                    // The space between two words at one height rides with them.
+                    run = (current.range.lowerBound..<end, current.lift)
                 } else {
-                    context.saveGState()
-                    context.translateBy(x: 0, y: -lift * wordRise)
-                    layout.draw(layout.glyphs(for: start..<end), at: origin)
-                    context.restoreGState()
+                    flushRun()
+                    if start > at { flat.append(at..<start) }
+                    run = (start..<end, lift)
                 }
                 at = end
             }
+            flushRun()
             if at < row.characters.upperBound { flat.append(at..<row.characters.upperBound) }
-            for run in flat { layout.draw(layout.glyphs(for: run), at: origin) }
+            for piece in flat { layout.draw(layout.glyphs(for: piece), at: origin) }
             context.restoreGState()
         }
     }

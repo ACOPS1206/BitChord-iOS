@@ -339,6 +339,8 @@ final class WordSyncTests: XCTestCase {
 
     // MARK: The sweep's own arithmetic
 
+    private func lyricSmoothForTest(_ fraction: Float) -> Float { fraction * fraction * (3 - 2 * fraction) }
+
     private let line = LyricLine(
         timeMs: 1_000,
         text: "one two",
@@ -385,12 +387,21 @@ final class WordSyncTests: XCTestCase {
         XCTAssertEqual(emoji.revealedChars(200), 5, accuracy: 0.01)
     }
 
-    func testTheLiftRisesAndSettlesAroundEachWord() {
+    func testEachWordRisesAndStaysUntilTheLineIsOver() {
         XCTAssertEqual(line.wordLift(0, 1_000), 0, accuracy: 0.001)
         XCTAssertGreaterThan(line.wordLift(0, 1_300), 0)
-        // Past its own end by the whole rise, it has settled.
-        XCTAssertEqual(line.wordLift(0, 2_300), 0, accuracy: 0.001)
+        // Up the whole rise after its start, and still up while the next word is sung.
+        XCTAssertEqual(line.wordLift(0, 1_700), 1, accuracy: 0.001)
+        XCTAssertEqual(line.wordLift(0, 2_300), 1, accuracy: 0.001)
+        XCTAssertEqual(line.wordLift(1, 2_300), lyricSmoothForTest(300 / 700), accuracy: 0.001)
+        // Down together over a rise's time from the end of the last word.
+        XCTAssertEqual(line.wordLift(0, 2_750), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.wordLift(1, 2_750), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.wordLift(0, 3_100), 0, accuracy: 0.001)
         XCTAssertEqual(line.wordFall(0, 1_400), 1, accuracy: 0.001)
+        XCTAssertEqual(line.wordFall(0, 2_300), 1, accuracy: 0.001, "a word that is over keeps its lift while the line is still being sung")
+        XCTAssertEqual(line.wordFall(0, 2_750), 0.5, accuracy: 0.001)
+        XCTAssertEqual(line.wordFall(1, 3_100), 0, accuracy: 0.001)
         XCTAssertEqual(line.wordLift(9, 1_300), 0)
         XCTAssertFalse(line.isLifted(1_000))
         XCTAssertTrue(line.isLifted(1_200))

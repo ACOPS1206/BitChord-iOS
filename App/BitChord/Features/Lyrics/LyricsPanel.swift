@@ -459,14 +459,17 @@ private struct LyricsList: View {
         }
         // Moving now: a wait still under way is for a line this move already covers.
         if catchUpAt != nil { catchUpAt = nil }
-        let runUp = LyricFocus.scrollLeadMs(model.lines, positionMs: clock.positionMs)
+        // The page sets off a run-up ahead of the line (`scrollLeadMs`, which is what moved the focus
+        // here), but the move itself is the spring's own time, not the run-up: Apple Music's lasts
+        // the same however long the silence before the line was.
+        let settle = LyricHandover.settleMs
         let motion = LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
             rowOnScreen: visibleRows.contains(focus),
             leadMs: catchingUp
-                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs, runUpMs: runUp)
-                : runUp
+                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs, runUpMs: settle)
+                : settle
         )
         placedTrack = trackKey
         followScroll.began(track: trackKey, now: now, duration: Double(motion.durationMs) / 1_000)
