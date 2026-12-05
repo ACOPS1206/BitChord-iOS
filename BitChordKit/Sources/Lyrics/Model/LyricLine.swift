@@ -135,15 +135,16 @@ public struct LyricLine: Sendable {
 
     /// How far the word covering `positionMs` has lifted, 0…1.
     ///
-    /// Apple Music's words don't only light up, they rise as they land and settle back once
-    /// they are past — the lift travelling along the line is most of what separates singing
-    /// from a bar sliding across the text. Up from the word's own start and down from its
-    /// own end, both over `lyricRiseMs`, so a word held longer than that reaches the top and
-    /// rests there while patter only ever gets part of the way up.
+    /// Apple Music's words don't only light up, they rise as they land — and stay risen. Frame by
+    /// frame off a recording of it, each word of the line being sung climbs about 2 pt over
+    /// roughly 0.7 s from its own start and holds there until the line is over, so the line ends
+    /// up a staircase of lifted words rather than a bump travelling along it. Up from the word's
+    /// own start over `lyricRiseMs`; down, all together, over the same time from the end of the
+    /// last word (by when the page is already moving the line away).
     public func wordLift(_ index: Int, _ positionMs: Int) -> Float {
-        guard let word = words.kGet(index) else { return 0 }
+        guard let word = words.kGet(index), let last = words.last else { return 0 }
         let rising = kClamp(Float(positionMs - word.startMs) / lyricRiseMs, 0, 1)
-        let falling = kClamp(1 - Float(positionMs - word.endMs) / lyricRiseMs, 0, 1)
+        let falling = kClamp(1 - Float(positionMs - last.endMs) / lyricRiseMs, 0, 1)
         return lyricSmooth(min(rising, falling))
     }
 
@@ -203,13 +204,13 @@ public struct LyricLine: Sendable {
         return Float(text.kLength)
     }
 
-    /// How much of a word's lift is left at `positionMs` — 1 while it is being sung, easing
-    /// to 0 over `lyricRiseMs` once it is past. Split out of `wordLift` because a word
-    /// animated letter by letter has its own way up but settles back down the same way
-    /// every other word does.
+    /// How much of the line's lift is left at `positionMs` — 1 until its last word is done,
+    /// easing to 0 over `lyricRiseMs` after. Split out of `wordLift` because a word animated
+    /// letter by letter has its own way up but comes back down with the rest of the line, together,
+    /// the same way every other word does.
     public func wordFall(_ index: Int, _ positionMs: Int) -> Float {
-        guard let word = words.kGet(index) else { return 0 }
-        return lyricSmooth(kClamp(1 - Float(positionMs - word.endMs) / lyricRiseMs, 0, 1))
+        guard words.kGet(index) != nil, let last = words.last else { return 0 }
+        return lyricSmooth(kClamp(1 - Float(positionMs - last.endMs) / lyricRiseMs, 0, 1))
     }
 
     /// The words held long enough to be worth animating letter by letter.
