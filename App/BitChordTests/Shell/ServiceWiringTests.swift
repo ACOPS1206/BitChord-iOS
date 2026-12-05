@@ -126,6 +126,47 @@ final class NetworkSourceWiringTests: XCTestCase {
         XCTAssertNil(app.player.sources.networkSource(Song(videoId: "dQw4w9WgXcQ", title: "Song", artist: "Artist")), "a YouTube row is not a share's")
     }
 
+    /// Jellyfin, against a real server on the loopback: the track is found by its item id, signed
+    /// in for once with the saved login, and every read carries the session's token in the header.
+    func testAJellyfinRowIsReadFromItsServerUnderTheSavedLogin() async throws {
+        let audio = Data((0..<250).map { UInt8($0) })
+        let server = try LoopbackHTTPServer { request in
+            if request.path == "/Users/AuthenticateByName" {
+                return .json(#"{"User":{"Id":"u1"},"AccessToken":"wiring-token"}"#)
+            }
+            guard request.path == "/Audio/item42/stream", request.headers["authorization"]?.contains(#"Token="wiring-token""#) == true else {
+                return .status(401)
+            }
+            let headers = ["Content-Type": "audio/flac", "Accept-Ranges": "bytes"]
+            let bounds = request.headers["range"].map { $0.dropFirst("bytes=".count).split(separator: "-").compactMap { Int($0) } } ?? []
+            guard bounds.count == 2 else { return StubbedHTTPResponse(headers: headers, body: audio) }
+            let end = min(bounds[1], audio.count - 1)
+            return StubbedHTTPResponse(status: 206, headers: headers.merging(["Content-Range": "bytes \(bounds[0])-\(end)/\(audio.count)"]) { $1 },
+                                       body: audio.subdata(in: bounds[0]..<(end + 1)))
+        }
+        try await server.start(for: self)
+        let settings = makeTestSettings()
+        let app = makeAppModel(self, settings: settings)
+        let row = Song(videoId: JellyfinConfig.idFor(itemId: "item42"), title: "Song", artist: "Artist")
+        XCTAssertNil(app.player.sources.networkSource(row), "no server saved yet")
+
+        settings.configureJellyfin(url: server.baseURL.absoluteString, username: "me", password: "jf-pass")
+        let source = try XCTUnwrap(app.player.sources.networkSource(row), "the row has no source to read")
+        let info = try await source.contentInfo()
+        XCTAssertEqual(info.contentLength, Int64(audio.count))
+        let bytes = try await source.read(16..<48)
+        XCTAssertEqual(bytes, audio.subdata(in: 16..<48))
+
+        let logins = server.requests.filter { $0.path == "/Users/AuthenticateByName" }
+        XCTAssertEqual(logins.count, 1, "one sign-in serves the length and the read")
+        XCTAssertEqual(logins.first?.json["Username"] as? String, "me")
+        XCTAssertEqual(logins.first?.json["Pw"] as? String, "jf-pass")
+        let reads = server.requests.filter { $0.path == "/Audio/item42/stream" }
+        XCTAssertFalse(reads.isEmpty)
+        XCTAssertTrue(reads.allSatisfy { !$0.url.absoluteString.contains("wiring-token") }, "the token never rides in the URL")
+        XCTAssertNil(app.player.sources.networkSource(Song(videoId: "dQw4w9WgXcQ", title: "Song", artist: "Artist")), "a YouTube row is not Jellyfin's")
+    }
+
     func testEachSmbCredentialsSetKeepsItsOwnPoolWhenAnotherIsUsed() {
         let app = makeAppModel(self)
         let nas = SmbCredentials(host: "nas.local", share: "music", username: "me", password: "pw")

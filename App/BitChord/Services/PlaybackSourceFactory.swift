@@ -56,7 +56,7 @@ final class PlaybackSourceFactory {
     /// Drops the record of a download whose file the engine just failed to open, so the next play
     /// doesn't walk into the same hole (Android's `Downloads.forgetMissing`).
     var forgetMissing: (Song) -> Void = { _ in }
-    /// The byte source for a row on the listener's SMB or WebDAV share, if it is one.
+    /// The byte source for a row on the listener's SMB share, WebDAV or Jellyfin server, if it is one.
     var networkSource: (Song) -> (any AudioRangeDataSource)? = { _ in nil }
     /// Called on the main actor as each item's stream resolves (stats for nerds, loudness).
     var onResolved: ((String, ResolvedStream) -> Void)?

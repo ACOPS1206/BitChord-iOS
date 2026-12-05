@@ -58,7 +58,7 @@ Where iOS cannot do what Android does, the port uses the closest iOS equivalent 
 - Sign in with a Google account for your YouTube Music library, playlists and history. You can add several accounts and switch between personal and brand profiles.
 - Download tracks for offline play, with metadata and lyrics written into the file.
 - Import your own audio files from the Files app.
-- Play music from SMB and WebDAV shares on your network.
+- Play music from SMB and WebDAV shares and Jellyfin servers on your network.
 - Export and import settings and listening history as a JSON file.
 
 ### Look and feel
@@ -193,7 +193,7 @@ BitChordKit/              Swift package with all non-UI logic, one module per su
     AutomixAnalyzer       C++ audio analyzer behind a C header
     Lyrics                lyrics providers, parsing, storage and translation
     Downloads             offline downloads, tagging and Files imports
-    NetworkLibrary        SMB and WebDAV libraries
+    NetworkLibrary        SMB, WebDAV and Jellyfin libraries
     ListenTogether        Listen Together client and invite links
     Integrations          Last.fm, ListenBrainz and Discord
     Replay                listening statistics and backup

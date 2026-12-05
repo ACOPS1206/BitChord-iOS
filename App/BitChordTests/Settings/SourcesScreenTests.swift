@@ -158,6 +158,38 @@ final class SourcesScreenModelTests: XCTestCase {
         XCTAssertFalse(RemoteLibraryKind.webDAV.isConfigured(settings))
     }
 
+    func testTheJellyfinEditorNeedsAnAddressAndAUserNameAndSavesThemTrimmed() {
+        let settings = makeSettingsTestSettings()
+        XCTAssertEqual(RemoteLibraryKind.jellyfin.summary(settings), JellyfinText.notConfigured)
+        XCTAssertFalse(RemoteLibraryKind.jellyfin.isConfigured(settings))
+
+        XCTAssertFalse(RemoteLibraryKind.jellyfin.canSubmit(["http://jf.test:8096", "", ""]), "a sign-in needs a user name")
+        XCTAssertFalse(RemoteLibraryKind.jellyfin.canSubmit(["", "me", "pw"]))
+        XCTAssertTrue(RemoteLibraryKind.jellyfin.canSubmit(["http://jf.test:8096", "me", ""]), "Jellyfin allows users without a password")
+
+        RemoteLibraryKind.jellyfin.save([" http://jf.test:8096/ ", " me ", " pw "], to: settings)
+        XCTAssertTrue(RemoteLibraryKind.jellyfin.isConfigured(settings))
+        XCTAssertEqual(settings.jellyfinUrl, "http://jf.test:8096")
+        XCTAssertEqual(RemoteLibraryKind.jellyfin.summary(settings), "http://jf.test:8096 · me")
+        XCTAssertEqual(RemoteLibraryKind.jellyfin.fields(settings).map(\.value), ["http://jf.test:8096", "me", " pw "])
+        XCTAssertEqual(RemoteLibraryKind.jellyfin.fields(settings).map(\.kind), [.url, .text, .password])
+
+        RemoteLibraryKind.jellyfin.disconnect(settings)
+        XCTAssertFalse(RemoteLibraryKind.jellyfin.isConfigured(settings))
+        XCTAssertEqual(settings.jellyfinPassword, "")
+    }
+
+    func testJellyfinTextKeepsItsBorrowedTranslationsAndFallsBackToEnglishForTheRest() {
+        let saved = LanguageBundle.override
+        defer { LanguageBundle.override = saved }
+        LanguageBundle.override = "de"
+        XCTAssertEqual(JellyfinText.subtitle, L10n.webdavSubtitle, "worded as the WebDAV card, so it carries that translation")
+        XCTAssertEqual(JellyfinText.testFailed("timeout"), L10n.webdavTestFailed("timeout"))
+        XCTAssertEqual(JellyfinText.jellyfin, "Jellyfin")
+        XCTAssertFalse(JellyfinText.empty.hasPrefix("jellyfin_"), "an untranslated string reads in English, not as its key")
+        XCTAssertFalse(JellyfinText.editorHelp.hasPrefix("jellyfin_"))
+    }
+
     func testATestSaysConnectedOrWhyNot() async {
         struct Refused: LocalizedError { var errorDescription: String? { "login refused" } }
         let ok = await remoteLibraryTestResult(.smb, values: []) { _, _ in }

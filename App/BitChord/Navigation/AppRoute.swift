@@ -36,11 +36,12 @@ enum AppTab: Int, CaseIterable, Identifiable, Hashable, Codable {
     var accessibilityID: String { "tab.\(self)" }
 }
 
-/// Which network share `NetworkLibraryScreen` browses. The NetworkLibrary module has SMB and
-/// WebDAV clients but no enum naming the two, so the app defines it.
+/// Which network library `NetworkLibraryScreen` browses. The NetworkLibrary module has SMB, WebDAV
+/// and Jellyfin clients but no enum naming them, so the app defines it.
 enum NetworkLibraryKind: String, Hashable, Codable, CaseIterable, Identifiable {
     case smb
     case webDAV
+    case jellyfin
 
     var id: String { rawValue }
 
@@ -48,14 +49,17 @@ enum NetworkLibraryKind: String, Hashable, Codable, CaseIterable, Identifiable {
         switch self {
         case .smb: return L10n.smb
         case .webDAV: return L10n.webdav
+        case .jellyfin: return JellyfinText.jellyfin
         }
     }
 
-    /// The Core browse id Android used for the page (`local:smb` / `local:webdav`).
+    /// The Core browse id for the page: Android's `local:smb` / `local:webdav`, and the iOS-only
+    /// `local:jellyfin`.
     var browseId: String {
         switch self {
         case .smb: return LocalBrowseID.smb
         case .webDAV: return LocalBrowseID.webDAV
+        case .jellyfin: return LocalBrowseID.jellyfin
         }
     }
 }
@@ -111,6 +115,7 @@ enum AppRoute: Hashable {
     static func browse(_ browseId: String, seed: BrowseItem? = nil) -> AppRoute {
         if browseId == LocalBrowseID.smb { return .networkLibrary(.smb) }
         if browseId == LocalBrowseID.webDAV { return .networkLibrary(.webDAV) }
+        if browseId == LocalBrowseID.jellyfin { return .networkLibrary(.jellyfin) }
         if browseId == LocalBrowseID.offlineBackup { return .offlineBackup }
         // The device folders are read back out of `LocalFolder.browseId`, so this and the
         // destination's folder can't disagree.

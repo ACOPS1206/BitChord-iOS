@@ -124,7 +124,7 @@ enum LibraryShelves {
 
     static func key(for shelf: HomeShelf) -> String { keyPrefix + shelf.title }
 
-    /// The On device shelf (LibraryScreen.kt): the two device folders, the two network shares
+    /// The On device shelf (LibraryScreen.kt): the two device folders, the network libraries
     /// (saying whether they are set up), then each playlist downloaded whole — billed with the
     /// credit it was downloaded with, which is also what its page reads its header from.
     @MainActor
@@ -134,6 +134,8 @@ enum LibraryShelves {
                       thumbnailUrl: nil, videoId: nil, browseId: LocalBrowseID.webDAV),
             ShelfItem(title: L10n.smb, subtitle: settings.smbHost.isEmpty || settings.smbShare.isEmpty ? L10n.smbNotConfigured : L10n.smbSubtitle,
                       thumbnailUrl: nil, videoId: nil, browseId: LocalBrowseID.smb),
+            ShelfItem(title: JellyfinText.jellyfin, subtitle: settings.isJellyfinConfigured ? JellyfinText.subtitle : JellyfinText.notConfigured,
+                      thumbnailUrl: nil, videoId: nil, browseId: LocalBrowseID.jellyfin),
         ]
         let playlists = downloadedPlaylists.map { playlist in
             ShelfItem(title: playlist.title, subtitle: playlist.subtitle.isEmpty ? L10n.downloadedPlaylist : playlist.subtitle,
