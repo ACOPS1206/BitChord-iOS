@@ -1,3 +1,4 @@
+import AudioDSP
 import SwiftUI
 import UIKit
 
@@ -11,29 +12,65 @@ import UIKit
 //
 // The layers are drawn at a quarter of the screen's size and scaled up: a blur that wide is the
 // expensive part, and at a quarter of the size it costs a sixteenth as much for the same look.
+//
+// On each beat of the bass (see ArtworkBassRegion and DSP's BassOnsetDetector) one part of the cover
+// glows: a darker region of it, in its own colour, swells over a fifth of a second and fades over a
+// second, moving with the layers it is part of.
+
+/// Where the player hears the bass from: whether to listen, and the newest beat.
+struct BassBeatFeed {
+    /// Turns the detector on while the backdrop wants beats, off after.
+    var listen: @MainActor (Bool) -> Void
+    /// The newest beat, as `BassOnsetDetector.Event.packed`; 0 for none.
+    var latest: @MainActor () -> UInt64
+}
 
 /// The drifting colours over the player's backdrop, from `image` (the cover), moving while
 /// `playing`.
 struct ArtworkDriftBackdrop: View {
     let image: UIImage?
     let playing: Bool
+    /// Nil draws no beats.
+    var bass: BassBeatFeed?
 
     @State private var tile: UIImage?
+    @State private var region: ArtworkBassRegion?
+    @State private var beat: UInt64 = 0
 
     var body: some View {
         ZStack {
             if let tile {
-                ArtworkDrift(tile: tile, playing: playing)
+                ArtworkDrift(tile: tile, playing: playing, region: region, beat: beat)
                     .id(ObjectIdentifier(tile))
                     .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.6), value: tile.map(ObjectIdentifier.init))
         .task(id: image.map(ObjectIdentifier.init)) {
-            tile = await image?.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192))
+            let made = await image?.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192))
+            region = made.flatMap(ArtworkBassRegion.make(from:))
+            tile = made
+        }
+        .task(id: listens) {
+            beat = 0
+            guard listens, let bass else { return }
+            bass.listen(true)
+            defer { bass.listen(false) }
+            while !Task.isCancelled {
+                let event = bass.latest()
+                if ArtworkBassPulse.isNew(event, after: beat, nowMs: BassOnsetDetector.uptimeMilliseconds()) {
+                    beat = event
+                }
+                do { try await Task.sleep(for: ArtworkBassPulse.pollInterval) } catch { return }
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Beats are heard only while there is a cover region to light and the music is playing.
+    private var listens: Bool {
+        bass != nil && region != nil && playing
     }
 }
 
@@ -55,6 +92,8 @@ enum ArtworkDriftPolicy {
 private struct ArtworkDrift: View {
     let tile: UIImage
     let playing: Bool
+    let region: ArtworkBassRegion?
+    let beat: UInt64
 
     @State private var elapsed: TimeInterval = 0
     @State private var started: Date?
@@ -72,20 +111,26 @@ private struct ArtworkDrift: View {
                                height: max(proxy.size.height / Self.reduction, 1))
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { timeline in
                 let time = elapsed + (started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0)
-                Canvas { context, size in
-                    let resolved = context.resolve(Image(uiImage: tile))
-                    for layer in ArtworkDriftLayers.at(size: size, time: time) {
-                        Self.paint(resolved, tile: tile.size, in: context, layer: layer)
+                ZStack {
+                    Canvas { context, size in
+                        let resolved = context.resolve(Image(uiImage: tile))
+                        for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                            Self.paint(resolved, tile: tile.size, in: context, layer: layer)
+                        }
+                    }
+                    .frame(width: small.width, height: small.height)
+                    .blur(radius: Self.blurRadius / Self.reduction)
+                    .saturation(1.25)
+                    .brightness(-0.12)
+                    .scaleEffect(Self.reduction, anchor: .topLeading)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    .clipped()
+                    .opacity(Self.opacity)
+
+                    if let region {
+                        pulse(region, small: small, full: proxy.size, time: time)
                     }
                 }
-                .frame(width: small.width, height: small.height)
-                .blur(radius: Self.blurRadius / Self.reduction)
-                .saturation(1.25)
-                .brightness(-0.12)
-                .scaleEffect(Self.reduction, anchor: .topLeading)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .clipped()
-                .opacity(Self.opacity)
             }
         }
         .onChange(of: playing, initial: true) { _, active in
@@ -97,6 +142,43 @@ private struct ArtworkDrift: View {
                 self.started = nil
             }
         }
+    }
+
+    /// The region's colour, swelling on each `beat` and fading. Drawn at the layers' reduced size
+    /// like them, through the same four turns and orbits, so the glow stays on its part of the cover.
+    private func pulse(_ region: ArtworkBassRegion, small: CGSize, full: CGSize, time: TimeInterval) -> some View {
+        KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
+            let intensity = min(1, max(0, amount))
+            region.color
+                .opacity(ArtworkBassPulse.peakOpacity * intensity)
+                .mask {
+                    Canvas { context, size in
+                        let stages = ArtworkBassPulse.stages(intensity: intensity, count: region.masks.count)
+                        let inner = context.resolve(Image(uiImage: region.masks[stages.lower]))
+                        let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
+                        var overlay = context
+                        overlay.opacity = stages.blend
+                        for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                            Self.paint(inner, tile: tile.size, in: context, layer: layer)
+                            Self.paint(outer, tile: tile.size, in: overlay, layer: layer)
+                        }
+                    }
+                    .frame(width: small.width, height: small.height)
+                    .blur(radius: 46 / Self.reduction)
+                    .luminanceToAlpha()
+                    .scaleEffect(Self.reduction, anchor: .topLeading)
+                    .frame(width: full.width, height: full.height, alignment: .topLeading)
+                }
+        } keyframes: { _ in
+            let peak = ArtworkBassPulse.peak(strength: ArtworkBassPulse.strength(of: beat))
+            LinearKeyframe(peak, duration: ArtworkBassPulse.riseSeconds,
+                           timingCurve: .bezier(startControlPoint: .init(x: 0.18, y: 0.72),
+                                                endControlPoint: .init(x: 0.32, y: 1)))
+            LinearKeyframe(0, duration: ArtworkBassPulse.fallSeconds,
+                           timingCurve: .bezier(startControlPoint: .init(x: 0.24, y: 0.08),
+                                                endControlPoint: .init(x: 0.36, y: 1)))
+        }
+        .clipped()
     }
 
     private static func paint(_ image: GraphicsContext.ResolvedImage, tile: CGSize, in context: GraphicsContext, layer: Layer) {

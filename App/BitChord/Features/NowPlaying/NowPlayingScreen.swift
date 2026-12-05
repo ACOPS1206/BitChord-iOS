@@ -446,7 +446,11 @@ private struct PortraitPlayer: View {
                 .opacity(main ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
             if drifts {
-                ArtworkDriftBackdrop(image: artworkImage, playing: player.isPlaying && scenePhase == .active)
+                ArtworkDriftBackdrop(
+                    image: artworkImage,
+                    playing: player.isPlaying && scenePhase == .active,
+                    bass: BassBeatFeed(listen: { player.setBassListening($0) }, latest: { player.latestBassEvent })
+                )
             }
         }
     }
