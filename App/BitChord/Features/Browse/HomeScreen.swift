@@ -29,7 +29,7 @@ struct HomeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !model.sourceIsSignedIn {
-                        SignInBanner { model.router.present(.googleSignIn) }
+                        SignInBanner(onSignIn: { model.router.present(.googleSignIn) }, onJellyfin: { model.router.open(.sources) })
                             .padding(.bottom, 8)
                     }
                     // Each state gets a container of its own. The shell's version switched states
@@ -179,19 +179,34 @@ extension HomeShelf {
     var feedKey: String { title.lowercased() }
 }
 
-/// Common.kt's `SignInBanner`: a rounded panel inviting the guest to sign in.
+/// Common.kt's `SignInBanner`: a rounded panel inviting the guest to sign in. On iOS it also names
+/// Jellyfin, the other music source (Sources → Music source), so a first launch without a YouTube
+/// account still points somewhere.
 struct SignInBanner: View {
     let onSignIn: () -> Void
+    let onJellyfin: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Side by side as on Android; at the accessibility text sizes the button drops under the
-        // text, or the pair runs off the screen's edge.
+        VStack(alignment: .leading, spacing: 10) {
+            signInRow
+            jellyfinRow
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, BrowseMetrics.gutter)
+        .padding(.vertical, 8)
+    }
+
+    /// Side by side as on Android; at the accessibility text sizes the button drops under the
+    /// text, or the pair runs off the screen's edge. The row is one control.
+    private var signInRow: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(spacing: 12))
-        layout {
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.signInYoutubeMusic)
                     .font(BrowseFont.title)
@@ -206,17 +221,29 @@ struct SignInBanner: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
         .onTapGesture(perform: onSignIn)
-        .padding(.horizontal, BrowseMetrics.gutter)
-        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onSignIn() }
         .accessibilityIdentifier("home.signInBanner")
+    }
+
+    private var jellyfinRow: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text(JellyfinText.homeBanner)
+                .font(BrowseFont.body)
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(JellyfinText.jellyfin, action: onJellyfin)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("home.jellyfinBanner")
+        }
     }
 }
 
