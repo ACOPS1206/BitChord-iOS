@@ -20,10 +20,15 @@ import UIKit
 struct ArtworkBassRegion {
     /// Where the region is in the cover, as fractions of its width and height.
     let centroid: CGPoint
+    /// How much of the swell to draw (0…1). A cover with no colour swells its lightest part, which
+    /// enlarged is a grey cloud on one side rather than a colour growing, so it gets a fraction.
+    let strength: CGFloat
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
 
     static let side = 20
+    /// The share of the swell a cover with no colour gets.
+    static let neutralStrength: CGFloat = 0.35
     /// How far past the region's own pixels (in 20×20 pixels) each stage reaches.
     static let radii: [Double] = [0, 0.425, 0.85, 1.275, 1.7]
     /// Hues of fewer pixels than this are noise at the cover's edge, not regions.
@@ -36,7 +41,7 @@ struct ArtworkBassRegion {
         let distances = distances(keys: analysis.keys, matching: analysis.key, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        return ArtworkBassRegion(centroid: centroid(keys: analysis.keys, matching: analysis.key, side: side), masks: masks)
+        return ArtworkBassRegion(centroid: centroid(keys: analysis.keys, matching: analysis.key, side: side), strength: analysis.key == lightKey ? neutralStrength : 1, masks: masks)
     }
 
     // MARK: Pixels
@@ -227,7 +232,7 @@ enum ArtworkBassPulse {
     /// How much bigger the region's colours grow at full swell (1 + this).
     static let growth: CGFloat = 0.24
     /// How much of the swell reaches parts of the backdrop away from the region (0…1).
-    static let spreadFloor = 0.3
+    static let spreadFloor = 0.5
 
     /// Whether `event` is a beat not yet drawn (`drawn` is the one that was) and still fresh.
     static func isNew(_ event: UInt64, after drawn: UInt64, nowMs: UInt64) -> Bool {
