@@ -1,18 +1,22 @@
 import SwiftUI
 import UIKit
 
-// Adapted from LiquidTune's ArtworkPalette.sample / regionMasks (ACOPS1206/LiquidTune,
-// App/ArtworkViews.swift).
+// Which part of the cover lights up on the bass beat. The growth stages and the mask drawing are
+// adapted from LiquidTune (ACOPS1206/LiquidTune, App/ArtworkViews.swift); choosing the colour is
+// BitChord's own.
 //
-// Which part of the cover lights up on the bass beat: the cover is shrunk to 20×20 and its pixels
-// are grouped by colour; the second-darkest group that has at least four pixels is the region
-// (the darkest is often just the border or a shadow). For each of five growth stages the region
-// becomes a soft grayscale mask — white on the group's pixels, fading out with distance — and the
-// player draws the colour of the group through the mask, growing from one stage to the next as the
-// beat's strength rises and shrinking again as it fades.
+// The cover is shrunk to 20×20 and its pixels are sorted into twelve hues. Each hue is scored by
+// how well it would glow over the dark backdrop: vivid (saturated), neither dim nor washed out, and
+// big enough to read but not so big that it is the backdrop already. The best hue's pixels are the
+// region, and their average, lifted to a brightness that shows, is the colour. A cover with no
+// colour in it (black and white) glows with its lightest part instead.
+//
+// For each of five growth stages the region becomes a soft grayscale mask — white on its pixels,
+// fading out with distance — and the player draws the colour through the mask, growing from one
+// stage to the next as the beat's strength rises and shrinking again as it fades.
 
 struct ArtworkBassRegion {
-    /// The average colour of the pixels in the region.
+    /// The region's glow: the average of its pixels, lifted to show over the dark backdrop.
     let color: Color
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
@@ -20,7 +24,7 @@ struct ArtworkBassRegion {
     static let side = 20
     /// How far past the region's own pixels (in 20×20 pixels) each stage reaches.
     static let radii: [Double] = [0, 0.425, 0.85, 1.275, 1.7]
-    /// Groups smaller than this are noise at the cover's edge, not regions.
+    /// Hues of fewer pixels than this are noise at the cover's edge, not regions.
     static let minimumPixels = 4
 
     /// The region of `image`, or nil when it has no pixels to group.
@@ -30,18 +34,14 @@ struct ArtworkBassRegion {
         let distances = distances(keys: analysis.keys, matching: analysis.key, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        let divisor = Double(analysis.count) * 255
-        return ArtworkBassRegion(
-            color: Color(.sRGB, red: Double(analysis.red) / divisor, green: Double(analysis.green) / divisor,
-                         blue: Double(analysis.blue) / divisor),
-            masks: masks
-        )
+        let glow = glowColor(red: analysis.red, green: analysis.green, blue: analysis.blue, count: analysis.count)
+        return ArtworkBassRegion(color: Color(.sRGB, red: glow.red, green: glow.green, blue: glow.blue), masks: masks)
     }
 
     // MARK: Pixels
 
-    /// What `analyse` found: each pixel's colour group (-1 for a see-through one), the chosen group,
-    /// and its pixel count and summed channels.
+    /// What `analyse` found: each pixel's group (-1 for one that is not in the region), the region's
+    /// group, and its pixel count and summed channels (0…255 each).
     struct Analysis: Equatable {
         var keys: [Int]
         var key: Int
@@ -50,6 +50,9 @@ struct ArtworkBassRegion {
         var green: Int
         var blue: Int
     }
+
+    /// The group of the lightest part of a cover with no colour.
+    static let lightKey = 100
 
     /// Premultiplied RGBA of `image` drawn into a `side`×`side` square.
     private static func rgba(of image: UIImage, side: Int) -> [UInt8]? {
@@ -67,40 +70,117 @@ struct ArtworkBassRegion {
         return drawn ? pixels : nil
     }
 
-    /// Groups the pixels by colour (three bits of each channel) and picks the region: of the groups
-    /// with at least ``minimumPixels``, ranked darkest first, the second; else the only one; else
-    /// the largest group of all.
-    static func analyse(rgba pixels: [UInt8], side: Int) -> Analysis? {
-        struct Bucket { var count = 0, red = 0, green = 0, blue = 0
-            var brightness: Double {
-                (0.2126 * Double(red) + 0.7152 * Double(green) + 0.0722 * Double(blue)) / Double(count)
-            }
+    /// Hue (0…1), saturation and brightness (0…1) of an sRGB colour.
+    static func hsb(red: Int, green: Int, blue: Int) -> (hue: Double, saturation: Double, brightness: Double) {
+        let r = Double(red) / 255, g = Double(green) / 255, b = Double(blue) / 255
+        let high = max(r, g, b), low = min(r, g, b)
+        let delta = high - low
+        guard delta > 0, high > 0 else { return (0, 0, high) }
+        var hue: Double
+        if high == r {
+            hue = (g - b) / delta
+        } else if high == g {
+            hue = 2 + (b - r) / delta
+        } else {
+            hue = 4 + (r - g) / delta
         }
+        hue /= 6
+        if hue < 0 { hue += 1 }
+        return (hue, delta / high, high)
+    }
+
+    /// A pixel is colour, for choosing, when it is saturated enough to tell its hue and bright
+    /// enough to be seen.
+    static let minimumSaturation = 0.25
+    static let minimumBrightness = 0.22
+    /// Past this share of the cover a hue is the backdrop itself and glows to no effect.
+    static let crowdedShare = 0.45
+    /// Up to this share, more of a hue is better.
+    static let readableShare = 0.2
+
+    /// How well a hue of the given pixel `share`, mean `saturation` and mean `brightness` would
+    /// glow. Zero for one with no saturation.
+    static func score(share: Double, saturation: Double, brightness: Double) -> Double {
+        let presence = min(share, readableShare) / readableShare
+        // A cover of one hue still glows, just less than one with something to set it off.
+        let roominess = max(0.15, 1 - max(0, share - crowdedShare) / (1 - crowdedShare))
+        let visibility = 0.5 + 0.5 * min(brightness / 0.6, 1)
+        return presence.squareRoot() * saturation * visibility * roominess
+    }
+
+    /// Sorts the pixels into twelve hues and picks the region (see the header). Nil when there is
+    /// nothing to look at.
+    static func analyse(rgba pixels: [UInt8], side: Int) -> Analysis? {
         guard pixels.count >= side * side * 4 else { return nil }
-        var buckets: [Int: Bucket] = [:]
-        var keys = [Int](repeating: -1, count: side * side)
+        struct Hue { var count = 0, red = 0, green = 0, blue = 0, saturation = 0.0, brightness = 0.0 }
+        var hues = [Hue](repeating: Hue(), count: 12)
+        var groups = [Int](repeating: -1, count: side * side)
+        var colours: [(red: Int, green: Int, blue: Int, brightness: Double)?] = Array(repeating: nil, count: side * side)
+        var opaque = 0
         for pixel in 0..<(side * side) {
             let offset = pixel * 4
             let alpha = Int(pixels[offset + 3])
             guard alpha >= 192 else { continue }
+            opaque += 1
             let red = min(255, Int(pixels[offset]) * 255 / alpha)
             let green = min(255, Int(pixels[offset + 1]) * 255 / alpha)
             let blue = min(255, Int(pixels[offset + 2]) * 255 / alpha)
-            let key = (red >> 5) << 6 | (green >> 5) << 3 | (blue >> 5)
-            keys[pixel] = key
-            buckets[key, default: Bucket()].count += 1
-            buckets[key]!.red += red
-            buckets[key]!.green += green
-            buckets[key]!.blue += blue
+            let value = hsb(red: red, green: green, blue: blue)
+            colours[pixel] = (red, green, blue, value.brightness)
+            guard value.saturation >= minimumSaturation, value.brightness >= minimumBrightness else { continue }
+            // Centred on zero, so the reds either side of the wrap are one hue.
+            let sector = Int(value.hue * 12 + 0.5) % 12
+            groups[pixel] = sector
+            hues[sector].count += 1
+            hues[sector].red += red
+            hues[sector].green += green
+            hues[sector].blue += blue
+            hues[sector].saturation += value.saturation
+            hues[sector].brightness += value.brightness
         }
-        let ranked = buckets.filter { $0.value.count >= minimumPixels }.sorted {
-            $0.value.brightness == $1.value.brightness ? $0.key < $1.key : $0.value.brightness < $1.value.brightness
+        guard opaque > 0 else { return nil }
+
+        var best: (sector: Int, score: Double)?
+        for (sector, hue) in hues.enumerated() where hue.count >= minimumPixels {
+            let count = Double(hue.count)
+            let value = score(share: count / Double(opaque), saturation: hue.saturation / count,
+                              brightness: hue.brightness / count)
+            if value > (best?.score ?? 0) { best = (sector, value) }
         }
-        guard let chosen = ranked.dropFirst().first ?? ranked.first
-                ?? buckets.max(by: { $0.value.count < $1.value.count }) else { return nil }
-        return Analysis(keys: keys, key: chosen.key, count: chosen.value.count,
-                        red: chosen.value.red, green: chosen.value.green, blue: chosen.value.blue)
+        if let best {
+            let hue = hues[best.sector]
+            let keys = groups.map { $0 == best.sector ? best.sector : -1 }
+            return Analysis(keys: keys, key: best.sector, count: hue.count, red: hue.red, green: hue.green, blue: hue.blue)
+        }
+
+        // No colour to speak of: the lightest of the pixels that are not a hue's (a few stray
+        // coloured ones do not count), anything within a fifth of the peak.
+        let neutral = colours.indices.compactMap { groups[$0] == -1 ? colours[$0]?.brightness : nil }
+        guard let peak = neutral.max(), peak > 0 else { return nil }
+        var region = Analysis(keys: [Int](repeating: -1, count: side * side), key: lightKey, count: 0, red: 0, green: 0, blue: 0)
+        for pixel in colours.indices {
+            guard groups[pixel] == -1, let colour = colours[pixel], colour.brightness >= peak * 0.8 else { continue }
+            region.keys[pixel] = lightKey
+            region.count += 1
+            region.red += colour.red
+            region.green += colour.green
+            region.blue += colour.blue
+        }
+        return region
     }
+
+    /// The glow's colour for a region of summed channels: its average, with brightness lifted to
+    /// at least ``glowBrightness`` so it shows over the dark backdrop whatever the cover's shade.
+    static func glowColor(red: Int, green: Int, blue: Int, count: Int) -> (red: Double, green: Double, blue: Double) {
+        guard count > 0 else { return (1, 1, 1) }
+        let r = Double(red) / Double(count), g = Double(green) / Double(count), b = Double(blue) / Double(count)
+        let high = max(r, g, b)
+        guard high > 0 else { return (1, 1, 1) }
+        let lift = max(1, glowBrightness * 255 / high)
+        return (min(1, r * lift / 255), min(1, g * lift / 255), min(1, b * lift / 255))
+    }
+
+    static let glowBrightness = 0.78
 
     /// Each pixel's distance, in pixels, to the nearest pixel of group `key`.
     static func distances(keys: [Int], matching key: Int, side: Int) -> [Double] {

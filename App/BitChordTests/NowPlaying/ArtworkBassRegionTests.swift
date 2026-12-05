@@ -19,42 +19,105 @@ final class ArtworkBassRegionTests: XCTestCase {
         return bytes
     }
 
-    func testTheSecondDarkestGroupIsTheRegion() {
-        // Left red (brighter), right blue (darker): blue is darkest, so red is the second.
-        let image = pixels { x, _ in x < 10 ? (200, 0, 0, 255) : (0, 0, 200, 255) }
-        let analysis = try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: image, side: side))
-        XCTAssertEqual(analysis.key, (200 >> 5) << 6)
+    private func region(_ pixels: [UInt8]) -> ArtworkBassRegion.Analysis {
+        try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: pixels, side: side))
+    }
+
+    func testAVividPatchBeatsADullBackgroundAndASmallerHue() {
+        // Grey ground, a 60-pixel orange patch and a 20-pixel teal one.
+        let image = pixels { x, y in
+            if y < 3 && x < 20 { return (230, 120, 20, 255) }
+            if y == 19 { return (20, 150, 150, 255) }
+            return (60, 60, 60, 255)
+        }
+        let analysis = region(image)
+        XCTAssertEqual(analysis.count, 60)
+        XCTAssertEqual(analysis.keys.filter { $0 >= 0 }.count, 60)
+        XCTAssertEqual(analysis.red, 60 * 230)
+    }
+
+    func testAHueThatIsMostOfTheCoverYieldsToOneThatCanGlow() {
+        let image = pixels { _, y in y < 16 ? (200, 30, 30, 255) : (30, 30, 220, 255) }
+        let analysis = region(image)
+        XCTAssertEqual(analysis.count, 80, "the blue strip, not the red that is the backdrop already")
+        XCTAssertEqual(analysis.blue, 80 * 220)
+    }
+
+    func testRedsEitherSideOfTheWrapAreOneHue() {
+        let image = pixels { x, _ in x < 5 ? (255, 10, 0, 255) : x < 10 ? (255, 0, 10, 255) : (60, 60, 60, 255) }
+        XCTAssertEqual(region(image).count, 200)
+    }
+
+    func testACoverWithNoColourGlowsWhereItIsLightest() {
+        let image = pixels { x, _ in x < 10 ? (30, 30, 30, 255) : (200, 200, 200, 255) }
+        let analysis = region(image)
+        XCTAssertEqual(analysis.key, ArtworkBassRegion.lightKey)
         XCTAssertEqual(analysis.count, 200)
-        XCTAssertEqual(analysis.red, 200 * 200)
-        XCTAssertEqual(analysis.green, 0)
+        XCTAssertEqual(analysis.keys[0], -1)
+        XCTAssertEqual(analysis.keys[19], ArtworkBassRegion.lightKey)
     }
 
-    func testAGroupOfFewerThanFourPixelsIsNoise() {
-        // Black, with three white pixels: only black counts, so the region is black itself.
-        let image = pixels { x, y in y == 0 && x < 3 ? (255, 255, 255, 255) : (0, 0, 0, 255) }
-        let analysis = try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: image, side: side))
-        XCTAssertEqual(analysis.key, 0)
+    func testAHueOfFewerThanFourPixelsIsNoise() {
+        // Grey with three vivid red pixels: they are not a region, and not the lightest grey either.
+        let image = pixels { x, y in y == 0 && x < 3 ? (255, 0, 0, 255) : (80, 80, 80, 255) }
+        let analysis = region(image)
+        XCTAssertEqual(analysis.key, ArtworkBassRegion.lightKey)
         XCTAssertEqual(analysis.count, side * side - 3)
-    }
-
-    func testWithOneGroupBigEnoughItIsTheRegion() {
-        let image = pixels { _, _ in (10, 200, 30, 255) }
-        XCTAssertEqual(ArtworkBassRegion.analyse(rgba: image, side: side)?.count, side * side)
+        XCTAssertEqual(analysis.keys[0], -1)
     }
 
     func testSeeThroughPixelsAreIgnoredAndNothingToGroupIsNil() {
         let clear = pixels { _, _ in (0, 0, 0, 0) }
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: clear, side: side))
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: [0, 0, 0, 255], side: side), "too few bytes for the square")
-        let half = pixels { x, _ in x < 10 ? (0, 0, 0, 0) : (90, 90, 90, 255) }
-        let analysis = try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: half, side: side))
+        let half = pixels { x, _ in x < 10 ? (0, 0, 0, 0) : (200, 40, 40, 255) }
+        let analysis = region(half)
         XCTAssertEqual(analysis.keys[0], -1)
         XCTAssertEqual(analysis.count, 200)
     }
 
+    func testAllBlackIsNothingToLight() {
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (0, 0, 0, 255) }, side: side))
+    }
+
+    func testHueSaturationAndBrightness() {
+        let red = ArtworkBassRegion.hsb(red: 255, green: 0, blue: 0)
+        XCTAssertEqual(red.hue, 0, accuracy: 1e-9)
+        XCTAssertEqual(red.saturation, 1, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBassRegion.hsb(red: 0, green: 255, blue: 0).hue, 1.0 / 3, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBassRegion.hsb(red: 0, green: 0, blue: 255).hue, 2.0 / 3, accuracy: 1e-9)
+        let grey = ArtworkBassRegion.hsb(red: 128, green: 128, blue: 128)
+        XCTAssertEqual(grey.saturation, 0)
+        XCTAssertEqual(grey.brightness, 128.0 / 255, accuracy: 1e-9)
+    }
+
+    func testScoreLikesVividReadableRoomyAndBright() {
+        let base = ArtworkBassRegion.score(share: 0.2, saturation: 0.9, brightness: 0.9)
+        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.02, saturation: 0.9, brightness: 0.9), "too little to read")
+        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.9, saturation: 0.9, brightness: 0.9), "already the backdrop")
+        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.2, saturation: 0.3, brightness: 0.9), "washed out")
+        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.2, saturation: 0.9, brightness: 0.25), "dim")
+        XCTAssertEqual(ArtworkBassRegion.score(share: 0.2, saturation: 0, brightness: 0.9), 0)
+        let whole = ArtworkBassRegion.score(share: 1, saturation: 0.9, brightness: 0.9)
+        XCTAssertGreaterThan(whole, 0, "a cover of one hue still glows")
+        XCTAssertLessThan(whole, base)
+    }
+
+    func testTheGlowIsLiftedToShowButNeverDimmed() {
+        let dark = ArtworkBassRegion.glowColor(red: 60 * 4, green: 0, blue: 0, count: 4)
+        XCTAssertEqual(dark.red, ArtworkBassRegion.glowBrightness, accuracy: 1e-9)
+        XCTAssertEqual(dark.green, 0)
+        let bright = ArtworkBassRegion.glowColor(red: 255, green: 200, blue: 0, count: 1)
+        XCTAssertEqual(bright.red, 1, accuracy: 1e-9)
+        XCTAssertEqual(bright.green, 200.0 / 255, accuracy: 1e-9, "already bright: as it is")
+        let none = ArtworkBassRegion.glowColor(red: 0, green: 0, blue: 0, count: 0)
+        XCTAssertEqual(none.red, 1)
+    }
+
     func testMasksGrowFromTheRegionOutward() {
         let image = pixels { x, _ in x < 10 ? (200, 0, 0, 255) : (0, 0, 200, 255) }
-        let analysis = try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: image, side: side))
+        let analysis = region(image)
+        XCTAssertEqual(analysis.key, 0, "red, the first of two equal hues")
         let distances = ArtworkBassRegion.distances(keys: analysis.keys, matching: analysis.key, side: side)
         XCTAssertEqual(distances[0], 0, "on the region")
         XCTAssertEqual(distances[10], 1, "one pixel from its edge")
@@ -89,7 +152,7 @@ final class ArtworkBassRegionTests: XCTestCase {
         }
         var red: CGFloat = 0
         UIColor(region.color).getRed(&red, green: nil, blue: nil, alpha: nil)
-        XCTAssertEqual(red, 200 / 255, accuracy: 0.05, "the red half is the region")
+        XCTAssertEqual(red, ArtworkBassRegion.glowBrightness, accuracy: 0.05, "the red half, lifted")
     }
 
     func testOnlyAFreshNewBeatIsDrawn() {
