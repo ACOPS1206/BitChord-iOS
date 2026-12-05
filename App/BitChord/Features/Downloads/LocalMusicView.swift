@@ -685,7 +685,7 @@ private struct DrillDownActions: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 50, height: 50)
-                    .background(.regularMaterial, in: Circle())
+                    .glassSurface(in: Circle(), fallback: .regularMaterial, interactive: true)
                     .overlay(Circle().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
             }
             .buttonStyle(.plain)
@@ -697,7 +697,7 @@ private struct DrillDownActions: View {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 32)
                     .frame(minHeight: 50)
-                    .background(.regularMaterial, in: Capsule())
+                    .glassSurface(in: Capsule(), fallback: .regularMaterial, interactive: true)
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
             }
             .buttonStyle(.plain)

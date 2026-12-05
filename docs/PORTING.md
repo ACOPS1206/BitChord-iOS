@@ -480,7 +480,7 @@ Core features come first. Each item has: what the user can do, the source files,
 - **Export downloads to `Music/BitChord`**: iOS has no shared Music folder.
 - **High performance mode and refresh-rate setting** (`ui/performance/DisplayRefreshRates.kt`): ProMotion is handled by the system.
 - **Samsung Now Bar metadata** and **`APP_MUSIC` / `MUSIC_PLAYER` intents**: Android launcher and OEM hooks.
-- **Liquid Glass custom bar, and the Haze blur backdrop** (`ui/components/backdrop/*`, `LiquidGlass.kt`, `GlassNavBar.kt`): rebuild with SwiftUI materials instead of porting the shaders.
+- **Liquid Glass custom bar, and the Haze blur backdrop** (`ui/components/backdrop/*`, `LiquidGlass.kt`, `GlassNavBar.kt`): rebuild with SwiftUI materials instead of porting the shaders. On iOS 26 and later the app's own floating controls (mini player, round and pill buttons, chips, the queue toast, text buttons) are system Liquid Glass through `Components/Glass.swift`; before that, and with "Reduce dynamic blur" on, they keep the materials. The tab bar, navigation bars and sheets are the system's.
 - **`AccountChannelDialog.kt`**: nothing calls it (dead code).
 - **Dev/prod/benchmark build variants and the `verifyDevInstall` task**: Android build tooling.
 - **Playback speed**: the setting exists (`AppSettings.setPlaybackSpeed`) but has no UI, even though the README advertises 0.5×–2×. Don't port unless you decide to add it (Q10).
