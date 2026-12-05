@@ -223,9 +223,11 @@ enum ArtworkBassPulse {
     static let riseSeconds = 0.18
     static let fallSeconds = 1.12
     /// The enlarged copy's opacity at full swell, over the backdrop's own 0.34.
-    static let peakOpacity = 0.5
+    static let peakOpacity = 0.42
     /// How much bigger the region's colours grow at full swell (1 + this).
-    static let growth: CGFloat = 0.4
+    static let growth: CGFloat = 0.24
+    /// How much of the swell reaches parts of the backdrop away from the region (0…1).
+    static let spreadFloor = 0.3
 
     /// Whether `event` is a beat not yet drawn (`drawn` is the one that was) and still fresh.
     static func isNew(_ event: UInt64, after drawn: UInt64, nowMs: UInt64) -> Bool {

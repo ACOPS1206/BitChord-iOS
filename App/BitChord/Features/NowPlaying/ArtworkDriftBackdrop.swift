@@ -171,6 +171,9 @@ private struct ArtworkDrift: View {
                 .opacity(ArtworkBassPulse.peakOpacity * intensity)
                 .mask {
                     Canvas { context, size in
+                        // A faint floor under the region, so the swell spreads over the whole
+                        // backdrop and the region leads it, instead of one tight clump.
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(white: ArtworkBassPulse.spreadFloor))
                         let stages = ArtworkBassPulse.stages(intensity: intensity, count: region.masks.count)
                         let inner = context.resolve(Image(uiImage: region.masks[stages.lower]))
                         let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
@@ -182,7 +185,7 @@ private struct ArtworkDrift: View {
                         }
                     }
                     .frame(width: small.width, height: small.height)
-                    .blur(radius: 46 / Self.reduction)
+                    .blur(radius: 110 / Self.reduction)
                     .luminanceToAlpha()
                     .scaleEffect(Self.reduction, anchor: .topLeading)
                     .frame(width: full.width, height: full.height, alignment: .topLeading)
