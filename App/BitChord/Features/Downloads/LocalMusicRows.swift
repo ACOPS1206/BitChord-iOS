@@ -256,7 +256,7 @@ struct LocalSongCard: View {
                     if isCurrent {
                         NowPlayingGlyph(isPlaying: isPlaying, size: 28)
                             .padding(10)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .glassSurface(in: Circle(), fallback: .ultraThinMaterial)
                     }
                 }
             ExplicitSongTitle(song: song, font: .callout.weight(.semibold))

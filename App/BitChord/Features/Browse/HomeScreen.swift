@@ -53,7 +53,7 @@ struct HomeScreen: View {
                         BrowseMessage(message: message, actionTitle: L10n.retry) { reload() }
                         // The feed needs a connection; what's already on the device doesn't.
                         Button(DownloadsText.offlineBackup) { model.router.open(.offlineBackup) }
-                            .buttonStyle(.borderedProminent)
+                            .glassButtonStyle(prominent: true)
                             .buttonBorderShape(.capsule)
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("home.offlineBackup")
@@ -233,7 +233,7 @@ struct BrowseMessage: View {
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.bordered)
+                    .glassButtonStyle()
                     .buttonBorderShape(.capsule)
             }
         }

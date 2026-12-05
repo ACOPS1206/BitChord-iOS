@@ -248,7 +248,7 @@ struct MessageState: View {
                 .multilineTextAlignment(.center)
             if let actionLabel, let action {
                 Button(actionLabel, action: action)
-                    .buttonStyle(.borderedProminent)
+                    .glassButtonStyle(prominent: true)
                     .buttonBorderShape(.capsule)
             }
         }
