@@ -589,6 +589,11 @@ final class AppModel {
             let source = WebDavAudioSource(fileURL: file, client: WebDavClient(), credentials: credentials)
             return NetworkShareAudioSource(contentInfo: { try await source.contentInfo() }, read: { try await source.read($0) })
         }
+        if let item = JellyfinConfig.itemIdOf(song.videoId), settings.isJellyfinConfigured {
+            let credentials = JellyfinCredentials(url: settings.jellyfinUrl, username: settings.jellyfinUsername, password: settings.jellyfinPassword)
+            let source = JellyfinAudioSource(itemId: item, client: JellyfinClient(), credentials: credentials)
+            return NetworkShareAudioSource(contentInfo: { try await source.contentInfo() }, read: { try await source.read($0) })
+        }
         return nil
     }
 
@@ -646,7 +651,7 @@ final class LockedValue<Value: Sendable>: @unchecked Sendable {
     }
 }
 
-/// NetworkLibrary's SMB and WebDAV byte sources behind AudioCache's protocol ("the app adapts in
+/// NetworkLibrary's SMB, WebDAV and Jellyfin byte sources behind AudioCache's protocol ("the app adapts in
 /// one line" — NetworkLibrary report): the module can't import AudioCache, so the shapes meet here.
 struct NetworkShareAudioSource: AudioRangeDataSource {
     let contentInfoProvider: @Sendable () async throws -> RemoteContentInfo

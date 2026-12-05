@@ -93,6 +93,8 @@ extension AppSettings {
         case smbShare = "smb_share"
         case smbBasePath = "smb_base_path"
         case smbUsername = "smb_username"
+        case jellyfinUrl = "jellyfin_url"
+        case jellyfinUsername = "jellyfin_username"
 
         // Scrobbling (keys and tokens are credentials, not here)
         case lastfmEnabled = "lastfm_enabled"
@@ -148,7 +150,8 @@ extension AppSettings {
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .searchHistory, .webdavUrl,
-                 .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
+                 .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .jellyfinUrl,
+                 .jellyfinUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
                  .discordButton2Text:
@@ -175,6 +178,7 @@ extension AppSettings {
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"
         case smbPassword = "smb_password"
+        case jellyfinPassword = "jellyfin_password"
     }
 }
 

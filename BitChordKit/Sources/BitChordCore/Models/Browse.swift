@@ -41,6 +41,8 @@ public enum LocalBrowseID {
     public static let webDAV = "local:webdav"
     /// The SMB library root.
     public static let smb = "local:smb"
+    /// The Jellyfin library root. iOS-only: the Android app has no Jellyfin source.
+    public static let jellyfin = "local:jellyfin"
 
     /// Whether `browseId` is any app-local page rather than a YouTube one.
     public static func isLocal(_ browseId: String) -> Bool { browseId.hasPrefix("local:") }

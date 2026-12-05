@@ -18,7 +18,7 @@ import PackageDescription
 //   Lyrics            data/lyrics/*
 //   Downloads         download/*
 //   Sources           data/sources/*, data/jiosaavn/*
-//   NetworkLibrary    data/smb/*, data/webdav/*, data/remote/*
+//   NetworkLibrary    data/smb/*, data/webdav/*, data/remote/* (and Jellyfin, which Android lacks)
 //   ListenTogether    data/listentogether/*, playback/PartySync.kt
 //   Integrations      data/scrobbling/*, data/discord/*
 //   Replay            data/stats/*, ui/replay/ReplayModel.kt

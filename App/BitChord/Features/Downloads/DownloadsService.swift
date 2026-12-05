@@ -92,7 +92,7 @@ protocol DownloadsService: AnyObject {
     /// Changes when the library's server settings do, so an open page lists again
     /// (MainActivity's `LaunchedEffect(webdavUrl)` / `LaunchedEffect(smbHost)`).
     func networkSettingsKey(_ kind: NetworkLibraryKind) -> String
-    /// Lists an SMB share or WebDAV server as rows; a failure names its cause.
+    /// Lists an SMB share, WebDAV server or Jellyfin server as rows; a failure names its cause.
     func listNetworkLibrary(_ kind: NetworkLibraryKind) async -> LoadState<[Song]>
     /// A drawable cover for a track on an SMB share or WebDAV server (sidecar picture behind auth,
     /// or the picture embedded in the file), or nil.
@@ -169,6 +169,10 @@ final class LiveDownloadsService: DownloadsService {
         WebDavCredentials(url: settings.webdavUrl, username: settings.webdavUsername, password: settings.webdavPassword)
     }
 
+    private var jellyfinCredentials: JellyfinCredentials {
+        JellyfinCredentials(url: settings.jellyfinUrl, username: settings.jellyfinUsername, password: settings.jellyfinPassword)
+    }
+
     private var smbCredentials: SmbCredentials {
         SmbCredentials(host: settings.smbHost, share: settings.smbShare, basePath: settings.smbBasePath,
                        username: settings.smbUsername, password: settings.smbPassword)
@@ -201,6 +205,7 @@ final class LiveDownloadsService: DownloadsService {
         case .smb: return [settings.smbHost, settings.smbShare, settings.smbBasePath, settings.smbUsername,
                            String(settings.smbPassword.hashValue)].joined(separator: "|")
         case .webDAV: return [settings.webdavUrl, settings.webdavUsername, String(settings.webdavPassword.hashValue)].joined(separator: "|")
+        case .jellyfin: return [settings.jellyfinUrl, settings.jellyfinUsername, String(settings.jellyfinPassword.hashValue)].joined(separator: "|")
         }
     }
 
@@ -216,6 +221,11 @@ final class LiveDownloadsService: DownloadsService {
         case .webDAV:
             let repository = WebDavRepository(credentials: webDavCredentials, client: WebDavClient())
             return await NetworkListing.state(isConfigured: repository.isConfigured, emptyMessage: L10n.webdavEmpty,
+                                              songs: { await repository.getSongs() },
+                                              probe: { try await repository.testConnection() })
+        case .jellyfin:
+            let repository = JellyfinRepository(credentials: jellyfinCredentials, client: JellyfinClient())
+            return await NetworkListing.state(isConfigured: repository.isConfigured, emptyMessage: JellyfinText.empty,
                                               songs: { await repository.getSongs() },
                                               probe: { try await repository.testConnection() })
         }

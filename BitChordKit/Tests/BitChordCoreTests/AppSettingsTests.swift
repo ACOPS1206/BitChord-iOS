@@ -179,6 +179,7 @@ final class AppSettingsTests: XCTestCase {
         s.togglePinnedPlaylist("VLPL1")
         s.configureWebDAV(url: "https://dav.example.com/music", username: "me", password: "pw")
         s.configureSMB(host: "nas.local", share: "music", basePath: "flac", username: "me", password: "pw2")
+        s.configureJellyfin(url: "https://jf.example.com/jellyfin", username: "listener", password: "pw3")
         s.lastfmEnabled = true
         s.lastfmUsername = "user"
         s.lastfmSessionKey = "session"
@@ -281,6 +282,9 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(r.smbBasePath, "flac")
         XCTAssertEqual(r.smbUsername, "me")
         XCTAssertEqual(r.smbPassword, "pw2")
+        XCTAssertEqual(r.jellyfinUrl, "https://jf.example.com/jellyfin")
+        XCTAssertEqual(r.jellyfinUsername, "listener")
+        XCTAssertEqual(r.jellyfinPassword, "pw3")
         XCTAssertTrue(r.lastfmEnabled)
         XCTAssertEqual(r.lastfmUsername, "user")
         XCTAssertEqual(r.lastfmSessionKey, "session")
@@ -338,6 +342,7 @@ final class AppSettingsTests: XCTestCase {
         s.discordToken = "secret-discord"
         s.configureWebDAV(url: "https://x", username: "u", password: "secret-webdav")
         s.configureSMB(host: "nas", share: "music", basePath: "", username: "u", password: "secret-smb")
+        s.configureJellyfin(url: "https://jf.example.com", username: "u", password: "secret-jellyfin")
         let expected = [
             "lastfm_session_key": "secret-session",
             "lastfm_api_key": "secret-api-key",
@@ -348,6 +353,7 @@ final class AppSettingsTests: XCTestCase {
             "discord_token": "secret-discord",
             "webdav_password": "secret-webdav",
             "smb_password": "secret-smb",
+            "jellyfin_password": "secret-jellyfin",
         ]
         XCTAssertEqual(expected.count, AppSettings.CredentialKey.allCases.count, "every credential key is covered")
         for (key, value) in expected {
@@ -430,11 +436,21 @@ final class AppSettingsTests: XCTestCase {
         s.configureSMB(host: " nas.local ", share: " /music/ ", basePath: "/a/b/", username: " me ", password: "pw")
         XCTAssertEqual([s.smbHost, s.smbShare, s.smbBasePath, s.smbUsername], ["nas.local", "music", "a/b", "me"])
         XCTAssertTrue(s.isSMBConfigured)
+        s.configureJellyfin(url: "  https://jf.example.com/  ", username: " me ", password: " secret ")
+        XCTAssertEqual(s.jellyfinUrl, "https://jf.example.com")
+        XCTAssertEqual(s.jellyfinUsername, "me")
+        XCTAssertEqual(s.jellyfinPassword, " secret ", "passwords are kept as typed")
+        XCTAssertTrue(s.isJellyfinConfigured)
+        s.configureJellyfin(url: "https://jf.example.com", username: "", password: "")
+        XCTAssertFalse(s.isJellyfinConfigured, "a sign-in needs a user name as well as an address")
         s.clearWebDAV()
         s.clearSMB()
+        s.clearJellyfin()
         XCTAssertFalse(s.isWebDAVConfigured)
         XCTAssertFalse(s.isSMBConfigured)
+        XCTAssertFalse(s.isJellyfinConfigured)
         XCTAssertEqual(s.smbPassword, "")
+        XCTAssertEqual(s.jellyfinPassword, "")
     }
 
     func testPaxSenixKeyDropsAPastedBearerPrefix() {

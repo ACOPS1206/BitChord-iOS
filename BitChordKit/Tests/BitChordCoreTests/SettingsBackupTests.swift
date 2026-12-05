@@ -79,6 +79,7 @@ final class SettingsBackupTests: XCTestCase {
         s.setPaxSenixApiKey("pax")
         s.discordToken = "discord"
         s.configureSMB(host: "h", share: "s", basePath: "", username: "u", password: "pw")
+        s.configureJellyfin(url: "https://jf.example.com", username: "me", password: "jf-secret")
         _ = s.consumeVersionUpdate(currentVersionCode: 5)
         s.keepDiagnosticLog = false
         let exported = s.exportPrefs()
@@ -88,8 +89,10 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertNil(exported["last_version_code"])
         XCTAssertNil(exported["keep_diagnostic_log"], "the log file belongs to this device")
         XCTAssertEqual(exported["smb_host"], .string("h"))
+        XCTAssertEqual(exported["jellyfin_url"], .string("https://jf.example.com"))
+        XCTAssertEqual(exported["jellyfin_username"], .string("me"))
         let values = exported.values.compactMap(\.stringValue)
-        XCTAssertFalse(values.contains("session") || values.contains("pw") || values.contains("discord"))
+        XCTAssertFalse(values.contains("session") || values.contains("pw") || values.contains("discord") || values.contains("jf-secret"))
     }
 
     func testImportReplacesRatherThanMerges() {

@@ -339,6 +339,12 @@ Core features come first. Each item has: what the user can do, the source files,
   - Files: `data/webdav/*`
   - Done: user connects, plays a track, and uploads a download.
   - Tests: NetworkLibraryTests/RemoteAudioSourceTests.testWebDavSourceReadsRanges, NetworkLibraryTests/WebDavUploadsTests.testBatchUploadsNewFiles, BitChordTests/NetworkLibraryScreenTests.testUploadingADownloadAsksAboutAClashAndReportsTheSummary, BitChordTests/NetworkSourceWiringTests.testAWebDavRowIsReadFromItsServerWithTheSavedLogin
+- [x] **Jellyfin library (iOS only)**
+  - Browse and stream a Jellyfin server's music: sign in under Sources with the server address, user name and password, and the tracks list in the same Songs / Artists / Albums page as the other libraries, with the server's own titles, artists, albums, lengths and covers.
+  - Files: none. The Android app has no Jellyfin source, so this is new work rather than a port; it sits beside the SMB and WebDAV libraries (`NetworkLibrary/Jellyfin*`, `LocalBrowseID.jellyfin`).
+  - Done: user connects a Jellyfin server and plays a track.
+  - Tests: NetworkLibraryTests/JellyfinClientTests.testTracksArriveWithTheirTagsAndTheTokenTravelsInTheHeaderOnly, NetworkLibraryTests/JellyfinClientTests.testALargeLibraryIsReadInPages, NetworkLibraryTests/JellyfinClientTests.testRangedReadsReturnExactlyTheAskedBytes, BitChordTests/SourcesScreenModelTests.testTheJellyfinEditorNeedsAnAddressAndAUserNameAndSavesThemTrimmed, BitChordTests/NetworkLibraryScreenTests.testTheJellyfinScreenRendersTheListingOrItsError, BitChordTests/NetworkSourceWiringTests.testAJellyfinRowIsReadFromItsServerUnderTheSavedLogin
+  - Note: Streams the original file (`static=true`), never a transcode, so seeking and the audio cache work on exact byte ranges. The access token travels only in the `Authorization` header and is kept in memory (a relaunch signs in again); covers come from the server's image endpoint, which Jellyfin serves without a login. The listing is capped at 25,000 tracks. Not yet covered: playlists and favourites from the server, scrobbling back to it, and downloads of Jellyfin tracks.
 
 ### 2.9 Social and integrations
 

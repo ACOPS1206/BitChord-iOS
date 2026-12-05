@@ -77,7 +77,11 @@ final class FakeDownloadsService: DownloadsService {
 
     func listNetworkLibrary(_ kind: NetworkLibraryKind) async -> LoadState<[Song]> {
         listed.append(kind)
-        return remote[kind] ?? .error(kind == .smb ? L10n.smbEmpty : L10n.webdavEmpty)
+        switch kind {
+        case .smb: return remote[kind] ?? .error(L10n.smbEmpty)
+        case .webDAV: return remote[kind] ?? .error(L10n.webdavEmpty)
+        case .jellyfin: return remote[kind] ?? .error(JellyfinText.empty)
+        }
     }
 
     func remoteArtwork(for song: Song) async -> URL? { nil }
