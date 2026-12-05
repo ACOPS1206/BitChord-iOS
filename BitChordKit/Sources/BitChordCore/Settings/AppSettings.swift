@@ -296,8 +296,9 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
-    /// Shows up to 25 previously played songs above Now playing in the queue.
-    public var showQueueHistory: Bool = false {
+    /// Shows up to 25 previously played songs above Now playing in the queue, out of sight until the
+    /// list is scrolled up (as Apple Music's History is). On by default.
+    public var showQueueHistory: Bool = true {
         didSet { write(.showQueueHistory, showQueueHistory) }
     }
 
@@ -975,7 +976,7 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
-        showQueueHistory = readBool(.showQueueHistory, default: false)
+        showQueueHistory = readBool(.showQueueHistory, default: true)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)

@@ -40,10 +40,12 @@ struct QueuePanel: View {
                     // away with the list.
                     if !sections.history.isEmpty {
                         Section {
-                            QueueHeading(title: L10n.previouslyPlayed)
-                                .padding(.top, 12)
-                                .padding(.bottom, 6)
-                                .queueHeadingRow()
+                            QueueHeading(title: L10n.previouslyPlayed) {
+                                ClearQueueButton(locked: locked, font: .subheadline.weight(.semibold), identifier: "queue.clearHistory") { clearHistory() }
+                            }
+                            .padding(.top, 12)
+                            .padding(.bottom, 6)
+                            .queueHeadingRow()
                             ForEach(sections.history) { row in
                                 QueueRowView(row: row, isCurrent: false, locked: locked, draggable: false,
                                              onJump: { jump(row) }, onRemove: { remove(row) })
@@ -88,6 +90,14 @@ struct QueuePanel: View {
                                 .queueHeadingRow()
                             rows(sections.autoplay, section: .autoplay, locked: locked)
                         }
+                    }
+                    if !sections.history.isEmpty {
+                        // Room to scroll the playing song to the top when little is queued behind it,
+                        // so the history stays out of sight until the list is scrolled up.
+                        Color.clear
+                            .frame(height: 320)
+                            .queueHeadingRow()
+                            .accessibilityHidden(true)
                     }
                 }
                 .listStyle(.plain)
@@ -151,6 +161,11 @@ struct QueuePanel: View {
     private func clear() {
         Haptics.shared.play(.toggleOff)
         withAnimation(.easeOut(duration: 0.2)) { _ = player.clearQueue() }
+    }
+
+    private func clearHistory() {
+        Haptics.shared.play(.toggleOff)
+        withAnimation(.easeOut(duration: 0.2)) { _ = player.clearHistory() }
     }
 
     private func move(in rows: [QueueRow], offsets: IndexSet, destination: Int) {
@@ -303,6 +318,7 @@ struct AutoplayHeading: View {
 private struct ClearQueueButton: View {
     let locked: Bool
     var font: Font = .headline
+    var identifier = "queue.clear"
     let action: () -> Void
 
     var body: some View {
@@ -314,7 +330,7 @@ private struct ClearQueueButton: View {
             .contentShape(Capsule())
             .buttonStyle(.plain)
             .disabled(locked)
-            .accessibilityIdentifier("queue.clear")
+            .accessibilityIdentifier(identifier)
     }
 }
 
