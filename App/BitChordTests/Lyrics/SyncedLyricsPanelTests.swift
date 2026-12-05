@@ -16,7 +16,7 @@ final class SyncedLyricsPanelTests: XCTestCase {
     func testAKnownTrackHighlightsWordByWordInTimeWithTheMusic() throws {
         let line = lines[5] // "Hold on, hold on to me", 15.0 s on
         let layout = LyricTextLayout(text: line.text, typeface: .synced, width: 320)
-        XCTAssertGreaterThan(layout.rows.count, 1, "34 pt heavy wraps at phone width")
+        XCTAssertGreaterThan(layout.rows.count, 1, "32 pt bold wraps at phone width")
 
         // Before the line nothing is lit, after it everything is.
         XCTAssertEqual(line.revealedChars(14_900), 0)
@@ -99,20 +99,20 @@ final class SyncedLyricsPanelTests: XCTestCase {
 
     func testUnfocusedLinesFallAwayAndBlurUnlessBrowsingOrSwitchedOff() {
         XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: true, browsing: false, distance: 0), 1)
-        XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: false, browsing: false, distance: 1), 0.8)
-        XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: false, browsing: false, distance: -9), 0.46)
+        XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: false, browsing: false, distance: 1), 0.55)
+        XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: false, browsing: false, distance: -9), 0.32)
         XCTAssertEqual(LyricRowStyle.alpha(synced: true, active: false, browsing: true, distance: 3), 0.8, "reading by hand flattens the stack")
         XCTAssertEqual(LyricRowStyle.alpha(synced: false, active: false, browsing: false, distance: 3), 0.95)
 
-        XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: false, distance: 4, blurEnabled: true), 2.4)
+        XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: false, distance: 4, blurEnabled: true), 4.5)
         XCTAssertEqual(LyricRowStyle.blur(synced: true, active: true, browsing: false, distance: 0, blurEnabled: true), 0)
         XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: true, distance: 4, blurEnabled: true), 0)
         XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: false, distance: 4, blurEnabled: false), 0)
 
         XCTAssertEqual(LyricRowStyle.scale(pressed: true, active: true), 0.96)
-        XCTAssertEqual(LyricRowStyle.scale(pressed: false, active: false), 0.98)
-        XCTAssertEqual(LyricRowStyle.tailAlpha(sung: false), 0.45)
-        XCTAssertEqual(LyricRowStyle.litAlpha(synced: true, sung: false, active: false), 0.45)
+        XCTAssertEqual(LyricRowStyle.scale(pressed: false, active: false), 0.94)
+        XCTAssertEqual(LyricRowStyle.tailAlpha(sung: false), 0.35)
+        XCTAssertEqual(LyricRowStyle.litAlpha(synced: true, sung: false, active: false), 0.35)
         XCTAssertEqual(LyricRowStyle.litAlpha(synced: false, sung: false, active: false), 1)
     }
 
@@ -196,7 +196,7 @@ final class SyncedLyricsPanelTests: XCTestCase {
                        dimAlpha: 1, glowAlpha: 0, clock: nil, animated: true)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         let mid = dim.presentation()?.opacity ?? 1
-        XCTAssertGreaterThan(mid, 0.46, "still rising from the unsung tail (\(mid))")
+        XCTAssertGreaterThan(mid, 0.36, "still rising from the unsung tail (\(mid))")
         XCTAssertLessThan(mid, 0.99, "not there yet at 50 ms (\(mid))")
         await waitUntil("the fade settles") { dim.presentation()?.opacity ?? 1 >= 0.999 }
         XCTAssertEqual(dim.opacity, 1 as Float)
@@ -435,16 +435,17 @@ final class SyncedLyricsPanelTests: XCTestCase {
     }
 
     /// The fan-out schedule against Android's own formula (PlayerLyrics.kt:359-366, 1804-1868):
-    /// `delay = clamp(behind, 0, 3) * 0.06 * D`, span `D * 1.18`, and a row's offset
-    /// `delta * (ease(e / D) - ease((e - delay) / D))` on cubic-bezier(0.41, 0, 0.12, 0.99).
+    /// `delay = clamp(behind, 0, 4) * 0.08 * D`, span `D * 1.32`, and a row's offset
+    /// `delta * (ease(e / D) - ease((e - delay) / D))` on cubic-bezier(0.16, 0, 0.19, 1) (Android's
+    /// own is 3 steps at 6 % on (0.41, 0, 0.12, 0.99); iOS is tuned toward Apple Music).
     /// Expected values are that formula worked by hand with an independent bezier solve, not read
     /// back from the helper.
-    func testTheRowsFanOutOnAndroidsSchedule() {
+    func testTheRowsFanOutOnTheScheduleTunedFromAndroids() {
         let d = 500
-        XCTAssertEqual([1, 2, 3, 4, 0, -2].map { LyricHandover.delayMs(behind: $0, durationMs: d) }, [30, 60, 90, 90, 0, 0])
-        XCTAssertEqual(LyricHandover.delayMs(behind: 3, durationMs: 350), 63, accuracy: 0.001)
-        XCTAssertEqual(LyricHandover.spanMs(durationMs: d), 590, accuracy: 0.001)
-        XCTAssertEqual(LyricHandover.spanMs(durationMs: 350), 413, accuracy: 0.001)
+        XCTAssertEqual([1, 2, 3, 4, 0, -2].map { LyricHandover.delayMs(behind: $0, durationMs: d) }, [40, 80, 120, 160, 0, 0])
+        XCTAssertEqual(LyricHandover.delayMs(behind: 3, durationMs: 350), 84, accuracy: 0.001)
+        XCTAssertEqual(LyricHandover.spanMs(durationMs: d), 660, accuracy: 0.001)
+        XCTAssertEqual(LyricHandover.spanMs(durationMs: 350), 462, accuracy: 0.001)
 
         // Which rows trail: those after the focus row on a forward move, those before it on a back move.
         XCTAssertEqual(LyricHandover.behind(index: 5, focus: 3, delta: 61), 2)
@@ -456,28 +457,28 @@ final class SyncedLyricsPanelTests: XCTestCase {
         func shift(_ delta: CGFloat, _ elapsed: Double, _ delay: Double) -> CGFloat {
             LyricHandover.shift(delta: delta, elapsedMs: elapsed, durationMs: d, delayMs: delay)
         }
-        XCTAssertEqual(shift(61, 0, 90), 0, accuracy: 0.001)
-        XCTAssertEqual(shift(61, 590, 90), 0, accuracy: 0.001)
-        XCTAssertEqual(shift(61, 900, 90), 0, accuracy: 0.001)
-        for (elapsed, expected) in [(100.0, 8.713), (200, 29.442), (300, 11.546), (400, 4.337), (500, 1.107)] {
-            XCTAssertEqual(shift(61, elapsed, 90), CGFloat(expected), accuracy: 0.05, "behind 3 at \(elapsed) ms")
+        XCTAssertEqual(shift(61, 0, 120), 0, accuracy: 0.001)
+        XCTAssertEqual(shift(61, 660, 120), 0, accuracy: 0.001)
+        XCTAssertEqual(shift(61, 900, 120), 0, accuracy: 0.001)
+        for (elapsed, expected) in [(100.0, 23.211), (200, 26.721), (300, 13.754), (400, 6.544), (500, 2.048)] {
+            XCTAssertEqual(shift(61, elapsed, 120), CGFloat(expected), accuracy: 0.05, "behind 3 at \(elapsed) ms")
         }
-        XCTAssertEqual(shift(61, 100, 30), 5.314, accuracy: 0.05)
-        XCTAssertEqual(shift(61, 200, 30), 7.952, accuracy: 0.05)
-        XCTAssertEqual(shift(-61, 100, 90), -8.713, accuracy: 0.05, "a back move trails the other way")
+        XCTAssertEqual(shift(61, 100, 40), 12.13, accuracy: 0.05)
+        XCTAssertEqual(shift(61, 200, 40), 6.718, accuracy: 0.05)
+        XCTAssertEqual(shift(-61, 100, 120), -23.211, accuracy: 0.05, "a back move trails the other way")
         XCTAssertEqual(shift(61, 200, 0), 0, "a row with no delay moves with the list")
 
         // Never negative, and the peak trail of a 61 pt move.
         func peak(_ delta: CGFloat, behind: Int) -> CGFloat {
             let delay = LyricHandover.delayMs(behind: behind, durationMs: d)
-            let trail = stride(from: 0.0, through: 590, by: 1).map { shift(delta, $0, delay) }
+            let trail = stride(from: 0.0, through: 660, by: 1).map { shift(delta, $0, delay) }
             XCTAssertGreaterThanOrEqual(trail.min() ?? 0, 0)
             return trail.max() ?? 0
         }
-        XCTAssertEqual(peak(61, behind: 3), 29.8, accuracy: 0.5)
-        XCTAssertEqual(peak(61, behind: 2), 21.5, accuracy: 0.5)
-        XCTAssertEqual(peak(61, behind: 1), 11.4, accuracy: 0.5)
-        XCTAssertEqual(peak(143, behind: 3), 69.8, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 3), 32.3, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 2), 23.2, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 1), 12.3, accuracy: 0.5)
+        XCTAssertEqual(peak(143, behind: 3), 75.7, accuracy: 0.5)
     }
 
     /// With the in-app Reduce animation toggle on, a line change still travels: the new line's row
@@ -501,7 +502,7 @@ final class SyncedLyricsPanelTests: XCTestCase {
     }
 
     /// The rows after the new line set off later than the list does and catch up, one a little
-    /// behind the next (30, 60, 90 ms at a 500 ms change), so the page opens and closes like
+    /// behind the next (40, 80, 120, 160 ms at a 500 ms change), so the page opens and closes like
     /// Android's rather than moving as one block. Seen as each row's distance from the new line
     /// opening past where it rests, then closing again.
     func testRowsBelowTheNewLineTrailTheScrollThenCatchUp() throws {

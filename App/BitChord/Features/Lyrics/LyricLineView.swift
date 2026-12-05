@@ -16,7 +16,7 @@ import UIKit
 // and only on lines the clock is actually inside.
 
 /// How far the word being sung lifts off the line (WORD_RISE).
-private let wordRise: CGFloat = 2
+private let wordRise: CGFloat = 3
 /// Extra room above a row holding a swelling letter, in rises (GROW_HEADROOM).
 private let growHeadroom: CGFloat = 3
 /// The sweep's leading edge fades over this rather than ending on a cut (WIPE_FEATHER).

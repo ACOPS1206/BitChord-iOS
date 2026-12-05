@@ -66,17 +66,19 @@ final class LyricsPanelModel {
     func offset(of index: Int) -> Int { scrollLine < 0 ? 0 : index - scrollLine }
 }
 
-/// How a row looks for where it sits relative to the singing (Android's LINE_FALLOFF_*, the
-/// browsing flatten, INACTIVE_SCALE / PRESSED_SCALE). Pure, so the hierarchy is testable.
+/// How a row looks for where it sits relative to the singing (the browsing flatten, PRESSED_SCALE,
+/// and the Android app's LINE_FALLOFF_* / INACTIVE_SCALE, which iOS tunes toward Apple Music: the
+/// lines around the sung one are much dimmer, blur further out, and sit a little smaller).
+/// Pure, so the hierarchy is testable.
 enum LyricRowStyle {
     /// Indexed by distance from the playing line; the last entry stands for everything further.
-    static let falloffAlpha: [Double] = [1, 0.8, 0.7, 0.58, 0.46]
-    static let falloffBlur: [CGFloat] = [0, 1, 1, 1.7, 2.4]
+    static let falloffAlpha: [Double] = [1, 0.55, 0.45, 0.38, 0.32]
+    static let falloffBlur: [CGFloat] = [0, 1.5, 2.5, 3.5, 4.5]
     static let browsingAlpha = 0.8
-    static let inactiveScale: CGFloat = 0.98
+    static let inactiveScale: CGFloat = 0.94
     static let pressedScale: CGFloat = 0.96
     /// The unsung tail of a word-synced line, and a not-yet-sung line on a line-synced source.
-    static let unsungAlpha = 0.45
+    static let unsungAlpha = 0.35
     static let plainAlpha = 0.95
     static let backingAlpha = 0.72
     static let subAlpha = 0.85
@@ -123,6 +125,15 @@ enum LyricMotion {
 
     static let settle = easing(milliseconds: 400)
 
+    /// The page's own move to the sung line: quick off the mark, a long soft landing (Apple
+    /// Music's feel). The rows' fan-out reads the same curve (``LyricHandover``), so the page and
+    /// the rows trailing it stay on one clock.
+    static func glide(milliseconds: Int) -> Animation {
+        .timingCurve(LyricHandover.controlPoints.0, LyricHandover.controlPoints.1,
+                     LyricHandover.controlPoints.2, LyricHandover.controlPoints.3,
+                     duration: Double(milliseconds) / 1_000)
+    }
+
     /// What iOS's Reduce Motion puts in place of the travel: a short, gentle ease, never a snap.
     static let reduced = Animation.easeInOut(duration: Double(LyricFollow.shortEase.durationMs) / 1_000)
 
@@ -161,7 +172,7 @@ enum LyricFollow: Equatable {
     var animation: Animation? {
         switch self {
         case .jump: nil
-        case .glide(let milliseconds): LyricMotion.easing(milliseconds: milliseconds)
+        case .glide(let milliseconds): LyricMotion.glide(milliseconds: milliseconds)
         case .staged: .smooth(duration: Double(durationMs) / 1_000)
         case .shortEase: LyricMotion.reduced
         }
@@ -179,16 +190,23 @@ enum LyricFollow: Equatable {
 }
 
 /// How the rows fan out as the page moves between lines (Android: STAGGER_STEPS, STAGGER_FRACTION,
-/// ScrollRun, and the row's `translationY`, PlayerLyrics.kt:359-366, 1804-1868).
+/// ScrollRun, and the row's `translationY`, PlayerLyrics.kt:359-366, 1804-1868; on iOS four rows
+/// at 8 % a step on a quicker curve, closer to Apple Music's wave).
 ///
 /// The rows do not travel as a block. Each row after the one being scrolled to sets off a little
-/// later than the row before it, up to three rows back, on the same curve as the scroll, so the
+/// later than the row before it, up to four rows back, on the same curve as the scroll, so the
 /// spacing opens as the page leaves and closes as it arrives. Rows at or above the new line move
 /// with the list and carry no offset at all.
 enum LyricHandover {
-    static let steps = 3
-    static let fraction = 0.06
-    private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.41, y: 0), endControlPoint: UnitPoint(x: 0.12, y: 0.99))
+    static let steps = 4
+    static let fraction = 0.08
+    /// The scroll's cubic-bezier, which the rows' offsets are read off as well. No overshoot: a
+    /// row never trails backwards.
+    static let controlPoints: (Double, Double, Double, Double) = (0.16, 0, 0.19, 1)
+    private static let curve = UnitCurve.bezier(
+        startControlPoint: UnitPoint(x: controlPoints.0, y: controlPoints.1),
+        endControlPoint: UnitPoint(x: controlPoints.2, y: controlPoints.3)
+    )
 
     /// The last row to arrive does so this long after the page sets off.
     static func spanMs(durationMs: Int) -> Double { Double(durationMs) * (1 + fraction * Double(steps)) }

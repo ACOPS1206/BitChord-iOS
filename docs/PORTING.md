@@ -173,6 +173,7 @@ Core features come first. Each item has: what the user can do, the source files,
   - Line and word-level highlighting, duet sides, backing vocals, instrumental gaps, and blur on lines that aren't focused.
   - Files: `data/lyrics/*`, `ui/player/PlayerLyrics.kt`, `LyricClock.kt`, `LyricFocus.kt`
   - Done: a known track shows word-by-word highlighting in time with the music.
+  - Note: iOS tunes the look toward Apple Music rather than copying the Android numbers. The lines around the sung one are dimmer (0.55 down to 0.32, against 0.8 down to 0.46) and blur up to 4.5, inactive lines sit at 0.94 scale, the unsung tail is 0.35, the lead line is 32 pt bold (Android: 34 sp ExtraBold) and the word lifts 3 pt. The page moves on a quicker curve, cubic-bezier(0.16, 0, 0.19, 1), with the rows fanning out over four steps of 8 % (Android: three steps of 6 % on (0.41, 0, 0.12, 0.99)). Dimming, blur and scale still use Android's curve.
   - Tests: BitChordTests/SyncedLyricsPanelTests.testAKnownTrackHighlightsWordByWordInTimeWithTheMusic, BitChordTests/SyncedLyricsPanelTests.testInstrumentalBreaksDuetSidesAndBackingVocals, BitChordTests/SyncedLyricsPanelTests.testUnfocusedLinesFallAwayAndBlurUnlessBrowsingOrSwitchedOff, LyricsTests/WordSyncTests.testLaysADuetOutOnAlternatingSides
 - [x] **Lyrics providers**
   - 16 providers that the user can turn on or off and reorder, plus a picker to choose a provider for the current track.
