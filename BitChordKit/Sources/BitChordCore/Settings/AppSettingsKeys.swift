@@ -67,6 +67,7 @@ extension AppSettings {
         // Lyrics
         case syncedLyrics = "synced_lyrics"
         case lyricsBlur = "lyrics_blur"
+        case lyricsCharacterSync = "lyrics_character_sync"
         case lyricsOffsetMs = "lyrics_offset_ms"
         case translationLanguage = "translation_language"
         case lyricsSources = "lyrics_sources"

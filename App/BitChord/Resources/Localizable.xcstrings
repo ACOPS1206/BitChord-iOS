@@ -10419,6 +10419,28 @@
         }
       }
     },
+    "lyrics_character_sync" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letter-by-letter lyric sync"
+          }
+        }
+      }
+    },
+    "lyrics_character_sync_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The highlight crosses each word at the pace it is sung. Off lights each word whole as it starts."
+          }
+        }
+      }
+    },
     "blur_unfocused_lyrics" : {
       "extractionState" : "manual",
       "localizations" : {

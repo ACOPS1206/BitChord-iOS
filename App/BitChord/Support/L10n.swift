@@ -209,6 +209,8 @@ enum L10n {
     /// Blocking
     static var blocking: String { tr("blocking") }
     /// Blur unfocused lyrics
+    static var lyricsCharacterSync: String { tr("lyrics_character_sync") }
+    static var lyricsCharacterSyncSubtitle: String { tr("lyrics_character_sync_subtitle") }
     static var blurUnfocusedLyrics: String { tr("blur_unfocused_lyrics") }
     /// Keeps the spotlight on the current line
     static var blurUnfocusedLyricsSubtitle: String { tr("blur_unfocused_lyrics_subtitle") }

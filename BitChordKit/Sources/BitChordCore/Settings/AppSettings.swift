@@ -359,6 +359,12 @@ public final class AppSettings {
         didSet { write(.lyricsBlur, lyricsBlur) }
     }
 
+    /// Lights a word-synced line letter by letter, the highlight crossing each word at the pace it is
+    /// sung. Off lights each word whole as it starts.
+    public var lyricsCharacterSync: Bool = true {
+        didSet { write(.lyricsCharacterSync, lyricsCharacterSync) }
+    }
+
     /// Positive values delay synced lyrics, negative bring them forward. Clamped to ±5 s.
     public var lyricsOffsetMs: Int = 0 {
         didSet {
@@ -982,6 +988,7 @@ public final class AppSettings {
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
         lyricsBlur = readBool(.lyricsBlur, default: true)
+        lyricsCharacterSync = readBool(.lyricsCharacterSync, default: true)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
         lyricsSources = readLyricsSources()
