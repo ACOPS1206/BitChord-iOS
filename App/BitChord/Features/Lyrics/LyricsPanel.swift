@@ -735,7 +735,7 @@ private struct LyricRowButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(LyricRowStyle.scale(pressed: configuration.isPressed, active: active), anchor: alignEnd ? .trailing : .leading)
             .animation(LyricMotion.easing(milliseconds: configuration.isPressed ? 120 : 400, reduceMotion: systemReduceMotion), value: configuration.isPressed)
-            .animation(LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: active)
+            .animation(systemReduceMotion ? LyricMotion.reduced : LyricMotion.scale, value: active)
     }
 }
 
@@ -784,6 +784,10 @@ private struct LyricRow: View {
     let onPick: () -> Void
     let onToggle: () -> Void
 
+    /// The answering vocal under the lead is there while it is sung (and whenever the page is not
+    /// following the singing: plain lyrics, reading by hand), and fades away after.
+    private var backingShown: Bool { LyricRowStyle.backingShown(synced: synced, active: active, browsing: browsing) }
+
     var body: some View {
         let room = LyricsPanelMetrics.glowRoom
         let lead = synced ? LyricTypeface.synced : LyricTypeface.plain
@@ -804,13 +808,15 @@ private struct LyricRow: View {
                     voice(backing.withoutBracketPunctuation(), typeface: .backing, room: 0, glow: 0)
                         .padding(.horizontal, room)
                         .padding(.bottom, room)
-                        .opacity(LyricRowStyle.backingAlpha)
+                        .opacity(backingShown ? LyricRowStyle.backingAlpha : 0)
+                        .animation(LyricMotion.backingReveal(reduceMotion: systemReduceMotion), value: backingShown)
                     if let subBacking = sub?.background, subBacking.text.lyricDiffers(from: backing.text) {
                         voice(subBacking.withoutBracketPunctuation(), typeface: .subBacking, room: 0, glow: 0)
                             .padding(.horizontal, room)
                             .padding(.bottom, room)
                             .offset(y: -LyricsPanelMetrics.subTuck)
-                            .opacity(LyricRowStyle.backingAlpha * LyricRowStyle.subAlpha)
+                            .opacity(backingShown ? LyricRowStyle.backingAlpha * LyricRowStyle.subAlpha : 0)
+                            .animation(LyricMotion.backingReveal(reduceMotion: systemReduceMotion), value: backingShown)
                             .transition(subTransition)
                     }
                 }
