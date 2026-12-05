@@ -109,6 +109,10 @@ final class SyncedLyricsPanelTests: XCTestCase {
         XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: true, distance: 4, blurEnabled: true), 0)
         XCTAssertEqual(LyricRowStyle.blur(synced: true, active: false, browsing: false, distance: 4, blurEnabled: false), 0)
 
+        XCTAssertTrue(LyricRowStyle.backingShown(synced: true, active: true, browsing: false), "sung: the answering vocal shows")
+        XCTAssertFalse(LyricRowStyle.backingShown(synced: true, active: false, browsing: false), "not sung: it is not there")
+        XCTAssertTrue(LyricRowStyle.backingShown(synced: true, active: false, browsing: true), "reading by hand shows every line whole")
+        XCTAssertTrue(LyricRowStyle.backingShown(synced: false, active: false, browsing: false), "plain lyrics have no singing to follow")
         XCTAssertEqual(LyricRowStyle.scale(pressed: true, active: true), 0.96)
         XCTAssertEqual(LyricRowStyle.scale(pressed: false, active: false), 0.94)
         XCTAssertEqual(LyricRowStyle.tailAlpha(sung: false), 0.35)
@@ -435,17 +439,21 @@ final class SyncedLyricsPanelTests: XCTestCase {
     }
 
     /// The fan-out schedule against Android's own formula (PlayerLyrics.kt:359-366, 1804-1868):
-    /// `delay = clamp(behind, 0, 4) * 0.08 * D`, span `D * 1.32`, and a row's offset
+    /// `delay = sum of the first clamp(behind, 0, 7) steps`, each 0.08 * D and 0.95 of the one before,
+    /// span `D` plus the whole run of steps, and a row's offset
     /// `delta * (ease(e / D) - ease((e - delay) / D))` on cubic-bezier(0.16, 0, 0.19, 1) (Android's
     /// own is 3 steps at 6 % on (0.41, 0, 0.12, 0.99); iOS is tuned toward Apple Music).
     /// Expected values are that formula worked by hand with an independent bezier solve, not read
     /// back from the helper.
     func testTheRowsFanOutOnTheScheduleTunedFromAndroids() {
         let d = 500
-        XCTAssertEqual([1, 2, 3, 4, 0, -2].map { LyricHandover.delayMs(behind: $0, durationMs: d) }, [40, 80, 120, 160, 0, 0])
-        XCTAssertEqual(LyricHandover.delayMs(behind: 3, durationMs: 350), 84, accuracy: 0.001)
-        XCTAssertEqual(LyricHandover.spanMs(durationMs: d), 660, accuracy: 0.001)
-        XCTAssertEqual(LyricHandover.spanMs(durationMs: 350), 462, accuracy: 0.001)
+        let expectedDelays = [40, 78, 114.1, 148.395, 241.33, 241.33, 0, 0]
+        for (behind, expected) in zip([1, 2, 3, 4, 7, 9, 0, -2], expectedDelays) {
+            XCTAssertEqual(LyricHandover.delayMs(behind: behind, durationMs: d), expected, accuracy: 0.01, "behind \(behind)")
+        }
+        XCTAssertEqual(LyricHandover.delayMs(behind: 3, durationMs: 350), 79.87, accuracy: 0.01)
+        XCTAssertEqual(LyricHandover.spanMs(durationMs: d), 741.33, accuracy: 0.01)
+        XCTAssertEqual(LyricHandover.spanMs(durationMs: 350), 518.93, accuracy: 0.01)
 
         // Which rows trail: those after the focus row on a forward move, those before it on a back move.
         XCTAssertEqual(LyricHandover.behind(index: 5, focus: 3, delta: 61), 2)
@@ -458,7 +466,7 @@ final class SyncedLyricsPanelTests: XCTestCase {
             LyricHandover.shift(delta: delta, elapsedMs: elapsed, durationMs: d, delayMs: delay)
         }
         XCTAssertEqual(shift(61, 0, 120), 0, accuracy: 0.001)
-        XCTAssertEqual(shift(61, 660, 120), 0, accuracy: 0.001)
+        XCTAssertEqual(shift(61, 741, 120), 0, accuracy: 0.001)
         XCTAssertEqual(shift(61, 900, 120), 0, accuracy: 0.001)
         for (elapsed, expected) in [(100.0, 23.211), (200, 26.721), (300, 13.754), (400, 6.544), (500, 2.048)] {
             XCTAssertEqual(shift(61, elapsed, 120), CGFloat(expected), accuracy: 0.05, "behind 3 at \(elapsed) ms")
@@ -471,14 +479,14 @@ final class SyncedLyricsPanelTests: XCTestCase {
         // Never negative, and the peak trail of a 61 pt move.
         func peak(_ delta: CGFloat, behind: Int) -> CGFloat {
             let delay = LyricHandover.delayMs(behind: behind, durationMs: d)
-            let trail = stride(from: 0.0, through: 660, by: 1).map { shift(delta, $0, delay) }
+            let trail = stride(from: 0.0, through: 742, by: 1).map { shift(delta, $0, delay) }
             XCTAssertGreaterThanOrEqual(trail.min() ?? 0, 0)
             return trail.max() ?? 0
         }
-        XCTAssertEqual(peak(61, behind: 3), 32.3, accuracy: 0.5)
-        XCTAssertEqual(peak(61, behind: 2), 23.2, accuracy: 0.5)
-        XCTAssertEqual(peak(61, behind: 1), 12.3, accuracy: 0.5)
-        XCTAssertEqual(peak(143, behind: 3), 75.7, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 3), 31.06, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 2), 22.69, accuracy: 0.5)
+        XCTAssertEqual(peak(61, behind: 1), 12.25, accuracy: 0.5)
+        XCTAssertEqual(peak(143, behind: 3), 72.81, accuracy: 0.5)
     }
 
     /// With the in-app Reduce animation toggle on, a line change still travels: the new line's row

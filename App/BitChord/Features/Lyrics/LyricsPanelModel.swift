@@ -101,6 +101,12 @@ enum LyricRowStyle {
         return falloffBlur[step(forDistance: distance)]
     }
 
+    /// Whether a line's background vocal is drawn: while it is sung, and whenever the page is not
+    /// following the singing.
+    static func backingShown(synced: Bool, active: Bool, browsing: Bool) -> Bool {
+        !synced || active || browsing
+    }
+
     static func scale(pressed: Bool, active: Bool) -> CGFloat {
         if pressed { return pressedScale }
         return active ? 1 : inactiveScale
@@ -132,6 +138,16 @@ enum LyricMotion {
         .timingCurve(LyricHandover.controlPoints.0, LyricHandover.controlPoints.1,
                      LyricHandover.controlPoints.2, LyricHandover.controlPoints.3,
                      duration: Double(milliseconds) / 1_000)
+    }
+
+    /// A row growing to the line being sung, or shrinking from it: a soft spring (mass 2, stiffness
+    /// 100, damping 25 — AMLL's, which settles in about two thirds of a second without a visible
+    /// overshoot), slower and rounder than the dimming and the blur.
+    static let scale = Animation.interpolatingSpring(mass: 2, stiffness: 100, damping: 25)
+
+    /// The background vocal fading in as its line is sung and out as the page leaves (0.3 s).
+    static func backingReveal(reduceMotion: Bool) -> Animation {
+        reduceMotion ? reduced : .easeInOut(duration: 0.3)
     }
 
     /// What iOS's Reduce Motion puts in place of the travel: a short, gentle ease, never a snap.
@@ -190,16 +206,20 @@ enum LyricFollow: Equatable {
 }
 
 /// How the rows fan out as the page moves between lines (Android: STAGGER_STEPS, STAGGER_FRACTION,
-/// ScrollRun, and the row's `translationY`, PlayerLyrics.kt:359-366, 1804-1868; on iOS four rows
-/// at 8 % a step on a quicker curve, closer to Apple Music's wave).
+/// ScrollRun, and the row's `translationY`, PlayerLyrics.kt:359-366, 1804-1868; on iOS seven rows
+/// at 8 % a step, each step 5 % shorter than the one before, on a quicker curve: the open-source
+/// Apple Music clone AMLL fans every visible row out like that, 50 ms apart, each step shrinking
+/// by the same 5 %, which is the wave that runs down the whole page rather than the top of it).
 ///
 /// The rows do not travel as a block. Each row after the one being scrolled to sets off a little
-/// later than the row before it, up to four rows back, on the same curve as the scroll, so the
+/// later than the row before it, up to seven rows back, on the same curve as the scroll, so the
 /// spacing opens as the page leaves and closes as it arrives. Rows at or above the new line move
 /// with the list and carry no offset at all.
 enum LyricHandover {
-    static let steps = 4
+    static let steps = 7
     static let fraction = 0.08
+    /// Each step after the first is this much of the one before it.
+    static let decay = 0.95
     /// The scroll's cubic-bezier, which the rows' offsets are read off as well. No overshoot: a
     /// row never trails backwards.
     static let controlPoints: (Double, Double, Double, Double) = (0.16, 0, 0.19, 1)
@@ -209,11 +229,18 @@ enum LyricHandover {
     )
 
     /// The last row to arrive does so this long after the page sets off.
-    static func spanMs(durationMs: Int) -> Double { Double(durationMs) * (1 + fraction * Double(steps)) }
+    static func spanMs(durationMs: Int) -> Double { Double(durationMs) + delayMs(behind: steps, durationMs: durationMs) }
 
-    /// How long a row `behind` rows after the new line waits before it follows.
+    /// How long a row `behind` rows after the new line waits before it follows: the sum of the
+    /// steps up to it, each a `fraction` of the move and `decay` of the one before.
     static func delayMs(behind: Int, durationMs: Int) -> Double {
-        Double(min(max(behind, 0), steps)) * fraction * Double(durationMs)
+        var delay = 0.0
+        var step = fraction * Double(durationMs)
+        for _ in 0..<min(max(behind, 0), steps) {
+            delay += step
+            step *= decay
+        }
+        return delay
     }
 
     /// Rows behind the one being scrolled to are the ones that fan out: those after it on a move
