@@ -31,6 +31,7 @@ enum JellyfinText {
     static var musicSource: String { tr("music_source_title") }
     static var musicSourceYouTubeMusic: String { tr("music_source_youtube_music") }
     static var musicSourceJellyfin: String { tr("music_source_jellyfin") }
+    static var homeBanner: String { tr("jellyfin_home_banner") }
     static var musicSourceFooter: String { tr("music_source_footer") }
     static func testFailed(_ reason: String) -> String {
         String(format: tr("jellyfin_test_failed"), locale: LanguageBundle.locale, reason)

@@ -139,6 +139,17 @@
         }
       }
     },
+    "jellyfin_home_banner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or play your own library from a Jellyfin server"
+          }
+        }
+      }
+    },
     "jellyfin_not_configured" : {
       "comment" : "Subtitle of the Jellyfin card before a server is set up. Same wording as the WebDAV card.",
       "extractionState" : "manual",
