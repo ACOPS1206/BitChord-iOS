@@ -56,6 +56,7 @@ extension AppSettings {
         case hideSongStatus = "hide_song_status"
         case fullBleedArtwork = "full_bleed_artwork"
         case legacyMeshGradient = "legacy_mesh_gradient"
+        case driftingBackdrop = "drifting_backdrop"
         case lastPlayerScreen = "last_player_screen"
 
         // Canvas

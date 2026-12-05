@@ -149,6 +149,11 @@ Core features come first. Each item has: what the user can do, the source files,
   - Files: `ui/player/MeshGradient.kt`, `ArtworkMeshBackdrop.kt`, `ui/theme/ArtworkPalette.kt`
   - Done: the background colours change with each new song.
   - Tests: BitChordTests/ArtworkBackgroundTests.testTheBackgroundColoursChangeWithEachNewSong, BitChordTests/CanvasBackdropTests.testTheCrossfadeKeepsTheOldMeshOpaqueUnderTheNewOne, BitChordTests/CanvasBackdropTests.testAChangeMidFadeStartsFromWhatIsOnScreen, ThemingTests/ArtworkMeshCrossfadeTests.testNewMeshFadesInOverTheOldOne
+- [x] **Moving backdrop (iOS only)**
+  - Colours from the cover drift slowly over the player's backdrop while music plays (Settings → Appearance → Moving backdrop, on by default). The Android app has no such layer. Adapted from the author's LiquidTune (`ArtworkDrift`); drawn at a quarter size and scaled up to keep the blur cheap. It stands down under Reduce animation, Reduce dynamic blur, Low Power Mode and the legacy blobs, and stands still while paused. Portrait player only; the landscape player keeps its still backdrop. The bass pulse and the Ribbon edge lighting of LiquidTune are not ported.
+  - Files: `App/BitChord/Features/NowPlaying/ArtworkDriftBackdrop.swift`
+  - Tests: BitChordTests/ArtworkDriftTests.testItIsOnOnlyWhenNothingAsksTheAppToMoveOrBlurLess, BitChordTests/ArtworkDriftTests.testFourLayersTwoFixedToTheMiddleAndTwoCirclingIt, BitChordTests/ArtworkDriftTests.testTheOrbitsStayCloseToTheMiddle
+  - Note: how it looks and moves is judged by eye; the tests cover the on/off rule and the layers' geometry.
 - [x] **Landscape layout**
   - Artwork and lyrics side by side.
   - Files: `ui/player/LandscapePlayer.kt`

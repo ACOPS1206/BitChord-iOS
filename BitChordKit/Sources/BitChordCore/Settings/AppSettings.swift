@@ -318,6 +318,13 @@ public final class AppSettings {
         didSet { write(.legacyMeshGradient, legacyMeshGradient) }
     }
 
+    /// Slowly drifting colours from the cover over the player's backdrop. iOS-only (the Android app
+    /// has no such layer). Stands down by itself under Reduce animation, Reduce dynamic blur and
+    /// Low Power Mode, and when the legacy blobs are on.
+    public var driftingBackdrop: Bool = true {
+        didSet { write(.driftingBackdrop, driftingBackdrop) }
+    }
+
     /// Restores the expanded player to the surface the listener left open.
     public var lastPlayerScreen: LastPlayerScreen = .main {
         didSet { write(.lastPlayerScreen, lastPlayerScreen.rawValue) }
@@ -973,6 +980,7 @@ public final class AppSettings {
         hideSongStatus = readBool(.hideSongStatus, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
+        driftingBackdrop = readBool(.driftingBackdrop, default: true)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
