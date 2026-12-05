@@ -95,7 +95,8 @@ final class JellyfinCatalogTests: XCTestCase {
         XCTAssertFalse(feed.shelves.contains { $0.title == "Recently played" }, "Recents is its own request")
         XCTAssertTrue(feed.shelves.contains { $0.title == "Recently added" })
 
-        let recents = try await XCTUnwrap(catalog.homeRecentlyPlayed())
+        let recentsShelf = try await catalog.homeRecentlyPlayed()
+        let recents = try XCTUnwrap(recentsShelf)
         XCTAssertEqual(recents.title, HomeScreen.recentsTitle)
         XCTAssertEqual(recents.items.first?.videoId, "jellyfin:t1")
 
