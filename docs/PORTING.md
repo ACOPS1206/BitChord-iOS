@@ -154,6 +154,10 @@ Core features come first. Each item has: what the user can do, the source files,
   - Files: `App/BitChord/Features/NowPlaying/ArtworkDriftBackdrop.swift`
   - Tests: BitChordTests/ArtworkDriftTests.testItIsOnOnlyWhenNothingAsksTheAppToMoveOrBlurLess, BitChordTests/ArtworkDriftTests.testFourLayersTwoFixedToTheMiddleAndTwoCirclingIt, BitChordTests/ArtworkDriftTests.testTheOrbitsStayCloseToTheMiddle
   - Note: how it looks and moves is judged by eye; the tests cover the on/off rule and the layers' geometry.
+- **Player backdrop: seam row read from what the banner shows** (iOS-only deviation from Android's `meshOf`)
+  - The full-width banner crops a square cover to the screen, but the mesh's seam row (the colours the banner dissolves into) was averaged over the whole cover, so a cover with dark corners or a vignette dissolved into a dark band at the sides. The seam row is now read from the bottom of the part of the cover the banner shows (`ArtworkMesh.matchingBanner`); the other rows are unchanged, and a moving Canvas clip keeps the plain mesh.
+  - Files: `BitChordKit/Sources/Theming/ArtworkMeshBanner.swift`, `App/BitChord/Features/NowPlaying/BannerSeamMemo.swift`
+  - Tests: ThemingTests/ArtworkMeshTests.testVisibleRectIsWhatAspectFillShows, ThemingTests/ArtworkMeshTests.testSeamRowIsReadFromWhatTheBannerShowsNotFromTheCroppedEdges, ThemingTests/ArtworkMeshTests.testSeamRowOfAWideBannerIsTheBottomOfWhatShows, ThemingTests/ArtworkMeshTests.testABannerThatShowsTheWholeCoverLeavesTheMeshAlone
 - [x] **Landscape layout**
   - Artwork and lyrics side by side.
   - Files: `ui/player/LandscapePlayer.kt`

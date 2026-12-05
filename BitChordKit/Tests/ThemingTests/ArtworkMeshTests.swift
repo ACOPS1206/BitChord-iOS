@@ -321,4 +321,48 @@ final class KotlinDeterminismTests: XCTestCase {
         XCTAssertEqual(ArtworkMesh.seed(forArtworkURL: nil), 0)
         XCTAssertEqual(ArtworkMesh.seed(forArtworkURL: "abc"), 96354)
     }
+
+    // MARK: Banner crop
+
+    func testVisibleRectIsWhatAspectFillShows() {
+        let square = CGSize(width: 100, height: 100)
+        XCTAssertEqual(ArtworkMesh.visibleRect(imageSize: square, frame: CGSize(width: 50, height: 100)),
+                       CGRect(x: 0.25, y: 0, width: 0.5, height: 1))
+        XCTAssertEqual(ArtworkMesh.visibleRect(imageSize: square, frame: CGSize(width: 100, height: 50)),
+                       CGRect(x: 0, y: 0.25, width: 1, height: 0.5))
+        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+        XCTAssertEqual(ArtworkMesh.visibleRect(imageSize: square, frame: CGSize(width: 80, height: 80)), whole)
+        XCTAssertEqual(ArtworkMesh.visibleRect(imageSize: square, frame: .zero), whole)
+        XCTAssertEqual(ArtworkMesh.visibleRect(imageSize: .zero, frame: CGSize(width: 50, height: 100)), whole)
+    }
+
+    func testSeamRowIsReadFromWhatTheBannerShowsNotFromTheCroppedEdges() throws {
+        // Black at the sides, red in the middle; a narrow banner shows only the middle.
+        let pixels = makePixels(width: 120, height: 120) { x, _ in (30..<90).contains(x) ? argb(200, 30, 30) : argb(0, 0, 0) }
+        let mesh = try XCTUnwrap(ArtworkMesh(pixels: pixels, seed: 3))
+        XCTAssertNotEqual(row(mesh, 0), Array(repeating: ArtworkMesh.lifted(argb(200, 30, 30)), count: 6), "the whole cover has dark edges")
+
+        let matched = mesh.matchingBanner(pixels: pixels, frame: CGSize(width: 60, height: 120))
+        XCTAssertEqual(row(matched, 0), Array(repeating: ArtworkMesh.lifted(argb(200, 30, 30)), count: 6))
+        for index in 1..<mesh.rows { XCTAssertEqual(row(matched, index), row(mesh, index), "only the seam row changes") }
+        XCTAssertEqual(matched.columns, mesh.columns)
+        XCTAssertEqual(matched.rows, mesh.rows)
+        XCTAssertEqual(matched.texture.argb.count, ArtworkMesh.textureSize * ArtworkMesh.textureSize)
+        XCTAssertNotEqual(matched.texture, mesh.texture, "the texture follows the new row")
+    }
+
+    func testSeamRowOfAWideBannerIsTheBottomOfWhatShows() throws {
+        // The bottom sixth is green, the rest red; a wide banner crops it away.
+        let pixels = makePixels(width: 120, height: 120) { _, y in y >= 100 ? argb(30, 200, 30) : argb(200, 30, 30) }
+        let mesh = try XCTUnwrap(ArtworkMesh(pixels: pixels, seed: 3))
+        XCTAssertEqual(row(mesh, 0), Array(repeating: ArtworkMesh.lifted(argb(30, 200, 30)), count: 6))
+        let matched = mesh.matchingBanner(pixels: pixels, frame: CGSize(width: 120, height: 60))
+        XCTAssertEqual(row(matched, 0), Array(repeating: ArtworkMesh.lifted(argb(200, 30, 30)), count: 6))
+    }
+
+    func testABannerThatShowsTheWholeCoverLeavesTheMeshAlone() throws {
+        let pixels = makePixels(width: 120, height: 120) { x, _ in x < 60 ? argb(200, 30, 30) : argb(30, 30, 200) }
+        let mesh = try XCTUnwrap(ArtworkMesh(pixels: pixels, seed: 3))
+        XCTAssertEqual(mesh.matchingBanner(pixels: pixels, frame: CGSize(width: 90, height: 90)), mesh)
+    }
 }
