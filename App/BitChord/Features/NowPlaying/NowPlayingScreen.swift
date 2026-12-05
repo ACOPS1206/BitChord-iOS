@@ -248,6 +248,7 @@ private struct PortraitPlayer: View {
     @Namespace private var namespace
 
     @State private var sleeveFrame: CGRect = .zero
+    @State private var bannerSeam = BannerSeamMemo()
     @State private var deckBase: CGFloat = 300
     /// The deck is still sliding away: Android's `mounted` in `SlidingPlayerDeck`.
     @State private var deckMounted = false
@@ -433,7 +434,7 @@ private struct PortraitPlayer: View {
                 PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
             } else {
                 PlayerMeshBackdrop(
-                    mesh: model.mesh.currentMesh(for: url),
+                    mesh: seamMatchedMesh(model.mesh.currentMesh(for: url), seam: seam, main: main),
                     seam: seam,
                     reduceBlur: settings.reduceDynamicBlur,
                     reduceMotion: reduceAnimation
@@ -445,6 +446,15 @@ private struct PortraitPlayer: View {
                 .opacity(main ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
         }
+    }
+
+    /// The mesh, with the row the banner dissolves into read from the part of the cover the banner
+    /// shows. A moving clip has no still to read, and the panels have no banner.
+    private func seamMatchedMesh(_ mesh: ArtworkMesh?, seam: CGFloat, main: Bool) -> ArtworkMesh? {
+        guard main, seam > 0, model.canvas.canvas == nil else { return mesh }
+        // To the nearest few points, so a banner that is still settling does not read as a new mesh.
+        let banner = CGSize(width: (size.width / 8).rounded() * 8, height: (seam / 8).rounded() * 8)
+        return bannerSeam.mesh(mesh, image: artworkImage, bannerSize: banner)
     }
 
     /// The status bar always sits on light glyphs; this gradient gives them their contrast,
