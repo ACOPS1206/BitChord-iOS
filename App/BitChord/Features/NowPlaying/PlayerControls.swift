@@ -431,7 +431,8 @@ struct PlayerCircleGlyph: View {
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
-            .background(Circle().fill(Color.white.opacity(active ? 0.34 : 0.18)))
+            .glassSurface(in: Circle(), fallback: Color.white.opacity(active ? 0.34 : 0.18),
+                          tint: active ? Color.white.opacity(0.3) : nil, interactive: true)
             .frame(width: 44, height: 44)
             .contentShape(Circle())
             .animation(.easeOut(duration: 0.18), value: active)
@@ -581,7 +582,7 @@ private struct BottomGlyph: View {
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(highlighted ? 0.2 : 0)))
+                .glassSurface(in: Circle(), fallback: Color.white.opacity(0.2), interactive: true, visible: highlighted)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -599,8 +600,8 @@ private struct Pill<Content: View>: View {
     var body: some View {
         HStack(spacing: 0) { content }
             .frame(height: 44)
-            .background(Capsule().fill(Color.white.opacity(0.12)))
             .clipShape(Capsule())
+            .glassSurface(in: Capsule(), fallback: Color.white.opacity(0.12))
     }
 }
 
