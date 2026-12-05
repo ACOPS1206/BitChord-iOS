@@ -1,0 +1,139 @@
+import SwiftUI
+import UIKit
+
+// Adapted from LiquidTune's ArtworkDrift (ACOPS1206/LiquidTune, App/PlayerScreen.swift), whose
+// orbit speeds and layer proportions come from the author's earlier web player.
+//
+// The cover, shrunk to one small tile, is laid over the player four times at different sizes and
+// turns, two of them circling the middle, then blurred into soft clouds of the cover's own colours
+// that move slowly while the music plays and stand still when it is paused. It lies over the
+// backdrop that is already there (the mesh, or the blurred cover behind the lyrics and the queue).
+//
+// The layers are drawn at a quarter of the screen's size and scaled up: a blur that wide is the
+// expensive part, and at a quarter of the size it costs a sixteenth as much for the same look.
+
+/// The drifting colours over the player's backdrop, from `image` (the cover), moving while
+/// `playing`.
+struct ArtworkDriftBackdrop: View {
+    let image: UIImage?
+    let playing: Bool
+
+    @State private var tile: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let tile {
+                ArtworkDrift(tile: tile, playing: playing)
+                    .id(ObjectIdentifier(tile))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.6), value: tile.map(ObjectIdentifier.init))
+        .task(id: image.map(ObjectIdentifier.init)) {
+            tile = await image?.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Whether the drifting backdrop is drawn at all: it is a setting, and it stands down for anything
+/// that asks the app to move or blur less, and for the legacy blobs (which are a backdrop of their
+/// own).
+enum ArtworkDriftPolicy {
+    static func isOn(
+        enabled: Bool,
+        reduceAnimation: Bool,
+        reduceDynamicBlur: Bool,
+        legacyMesh: Bool,
+        lowPowerMode: Bool
+    ) -> Bool {
+        enabled && !reduceAnimation && !reduceDynamicBlur && !legacyMesh && !lowPowerMode
+    }
+}
+
+private struct ArtworkDrift: View {
+    let tile: UIImage
+    let playing: Bool
+
+    @State private var elapsed: TimeInterval = 0
+    @State private var started: Date?
+
+    /// How much smaller than the screen the layers are drawn.
+    private static let reduction: CGFloat = 4
+    private static let blurRadius: CGFloat = 75
+    private static let opacity = 0.34
+
+    typealias Layer = ArtworkDriftLayers.Layer
+
+    var body: some View {
+        GeometryReader { proxy in
+            let small = CGSize(width: max(proxy.size.width / Self.reduction, 1),
+                               height: max(proxy.size.height / Self.reduction, 1))
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { timeline in
+                let time = elapsed + (started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0)
+                Canvas { context, size in
+                    let resolved = context.resolve(Image(uiImage: tile))
+                    for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                        Self.paint(resolved, tile: tile.size, in: context, layer: layer)
+                    }
+                }
+                .frame(width: small.width, height: small.height)
+                .blur(radius: Self.blurRadius / Self.reduction)
+                .saturation(1.25)
+                .brightness(-0.12)
+                .scaleEffect(Self.reduction, anchor: .topLeading)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .clipped()
+                .opacity(Self.opacity)
+            }
+        }
+        .onChange(of: playing, initial: true) { _, active in
+            let now = Date()
+            if active {
+                started = now
+            } else if let started {
+                elapsed += max(0, now.timeIntervalSince(started))
+                self.started = nil
+            }
+        }
+    }
+
+    private static func paint(_ image: GraphicsContext.ResolvedImage, tile: CGSize, in context: GraphicsContext, layer: Layer) {
+        guard tile.width > 0, tile.height > 0 else { return }
+        var drawing = context
+        drawing.translateBy(x: layer.center.x, y: layer.center.y)
+        drawing.rotate(by: .radians(layer.angle))
+        let scale = layer.edge / min(tile.width, tile.height)
+        let width = tile.width * scale
+        let height = tile.height * scale
+        drawing.draw(image, in: CGRect(x: -width / 2, y: -height / 2, width: width, height: height))
+    }
+}
+
+/// Where the four layers are, `time` seconds into playing.
+enum ArtworkDriftLayers {
+    struct Layer: Equatable {
+        let center: CGPoint
+        let angle: Double
+        let edge: CGFloat
+    }
+
+    /// Two layers fixed to the middle and turning, two circling it, each at its own speed.
+    static func at(size: CGSize, time: TimeInterval) -> [Layer] {
+        let edge = max(size.width, size.height)
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let outerOrbit = time * 0.16 + 0.7
+        let innerOrbit = -time * 0.13 + 3
+        return [
+            Layer(center: center, angle: 0.31 + time * 0.09, edge: edge * 1.46),
+            Layer(center: center, angle: -0.58 - time * 0.23, edge: edge * 0.81),
+            Layer(center: CGPoint(x: center.x + cos(outerOrbit) * edge * 0.24,
+                                  y: center.y + sin(outerOrbit) * edge * 0.24),
+                  angle: 0.42 + time * 0.17, edge: edge * 0.51),
+            Layer(center: CGPoint(x: center.x + cos(innerOrbit) * edge * 0.29,
+                                  y: center.y + sin(innerOrbit) * edge * 0.29),
+                  angle: -0.24 - time * 0.14, edge: edge * 0.27),
+        ]
+    }
+}

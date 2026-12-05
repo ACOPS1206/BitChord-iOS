@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "version" : "1.0",
+  "strings" : {
+    "player_backdrop_drifting" : {
+      "comment" : "Settings toggle: slowly moving colours from the cover behind the player. iOS-only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving backdrop"
+          }
+        }
+      }
+    },
+    "player_backdrop_drifting_subtitle" : {
+      "comment" : "Subtitle of the moving backdrop toggle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colours from the cover drift slowly behind the player. Off under Reduce animation, Reduce dynamic blur and Low Power Mode."
+          }
+        }
+      }
+    }
+  }
+}

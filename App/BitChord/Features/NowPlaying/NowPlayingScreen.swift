@@ -245,6 +245,7 @@ private struct PortraitPlayer: View {
     @Environment(LyricsShareController.self) private var lyricsShare: LyricsShareController?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var namespace
 
     @State private var sleeveFrame: CGRect = .zero
@@ -444,7 +445,22 @@ private struct PortraitPlayer: View {
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
                 .opacity(main ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
+            if drifts {
+                ArtworkDriftBackdrop(image: artworkImage, playing: player.isPlaying && scenePhase == .active)
+            }
         }
+    }
+
+    /// The moving colours over the backdrop: on by setting, and not under anything that asks the
+    /// app to move or blur less.
+    private var drifts: Bool {
+        ArtworkDriftPolicy.isOn(
+            enabled: settings.driftingBackdrop,
+            reduceAnimation: reduceAnimation,
+            reduceDynamicBlur: settings.reduceDynamicBlur,
+            legacyMesh: settings.legacyMeshGradient,
+            lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled
+        )
     }
 
     /// The status bar always sits on light glyphs; this gradient gives them their contrast,
