@@ -43,8 +43,8 @@ struct QueuePanel: View {
                             QueueHeading(title: L10n.previouslyPlayed) {
                                 ClearQueueButton(locked: locked, font: .subheadline.weight(.semibold), identifier: "queue.clearHistory") { clearHistory() }
                             }
-                            .padding(.top, 24)
-                            .padding(.bottom, 10)
+                            .padding(.top, 12)
+                            .padding(.bottom, 6)
                             .queueHeadingRow()
                             ForEach(sections.history) { row in
                                 QueueRowView(row: row, isCurrent: false, locked: locked, draggable: false,
@@ -56,8 +56,8 @@ struct QueuePanel: View {
                     if let now = sections.nowPlaying {
                         Section {
                             QueueHeading(title: L10n.nowPlaying)
-                                .padding(.top, 24)
-                                .padding(.bottom, 10)
+                                .padding(.top, 12)
+                                .padding(.bottom, 6)
                                 .queueHeadingRow()
                                 .id(QueueListAnchor.top)
                             QueueRowView(row: now, isCurrent: true, locked: locked, onJump: { jump(now) }, onRemove: { remove(now) })
@@ -69,8 +69,8 @@ struct QueuePanel: View {
                             QueueHeading(title: L10n.nextInQueue) {
                                 ClearQueueButton(locked: locked, font: .subheadline.weight(.semibold)) { clear() }
                             }
-                            .padding(.top, 26)
-                            .padding(.bottom, 10)
+                            .padding(.top, 16)
+                            .padding(.bottom, 6)
                             .queueHeadingRow()
                             rows(sections.user, section: .user, locked: locked)
                         }
@@ -78,8 +78,8 @@ struct QueuePanel: View {
                     if !sections.context.isEmpty {
                         Section {
                             QueueHeading(title: sections.contextTitle.map(L10n.nextFrom) ?? L10n.queue)
-                                .padding(.top, 26)
-                                .padding(.bottom, 10)
+                                .padding(.top, 16)
+                                .padding(.bottom, 6)
                                 .queueHeadingRow()
                             rows(sections.context, section: .context, locked: locked)
                         }
