@@ -52,6 +52,7 @@ extension AppModel {
 
 extension JellyfinCredentials {
     /// The server saved in Settings, nil until one is set up.
+    @MainActor
     init?(settings: AppSettings) {
         guard settings.isJellyfinConfigured else { return nil }
         let credentials = JellyfinCredentials(url: settings.jellyfinUrl, username: settings.jellyfinUsername, password: settings.jellyfinPassword)
@@ -62,6 +63,7 @@ extension JellyfinCredentials {
 
 extension JellyfinMusicLibrary {
     /// The server saved in Settings as a music catalogue, nil until one is set up.
+    @MainActor
     init?(settings: AppSettings) {
         guard let credentials = JellyfinCredentials(settings: settings) else { return nil }
         self.init(credentials: credentials, client: JellyfinClient())
