@@ -275,6 +275,9 @@ struct SettingsScreen: View {
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
+        case .driftingBackdrop:
+            SettingsToggleRow(symbol: "wind", title: PlayerBackdropText.drifting,
+                              subtitle: PlayerBackdropText.driftingSubtitle, isOn: $settings.driftingBackdrop)
         case .animatedCoverArt:
             SettingsToggleRow(symbol: "play.square.stack", title: L10n.animatedCoverArt,
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)
