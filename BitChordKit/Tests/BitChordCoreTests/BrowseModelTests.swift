@@ -4,6 +4,25 @@ import XCTest
 /// Browse ids, search types and the other feed models. The browse-type cases are ported from
 /// BrowseTypeTest.kt; the primary-artist cases from PrimaryArtistTest.kt.
 final class BrowseModelTests: XCTestCase {
+    // MARK: Jellyfin browse ids (iOS-only)
+
+    func testJellyfinBrowseIdsNameTheirPageTypeAndKeepTheItemId() {
+        XCTAssertEqual(BrowseType.of(browseId: JellyfinBrowseID.album("a1")), .album)
+        XCTAssertEqual(BrowseType.of(browseId: JellyfinBrowseID.artist("b2")), .artist)
+        XCTAssertEqual(BrowseType.of(browseId: JellyfinBrowseID.playlist("c3")), .playlist)
+        XCTAssertEqual(BrowseType.of(browseId: JellyfinBrowseID.genre("d4")), .playlist)
+        // A user playlist is addressed as a page with YouTube's `VL` in front; it is still Jellyfin's.
+        XCTAssertEqual(BrowseType.of(browseId: "VL" + JellyfinBrowseID.playlist("c3")), .playlist)
+        XCTAssertTrue(JellyfinBrowseID.isJellyfin("VL" + JellyfinBrowseID.playlist("c3")))
+        XCTAssertEqual(JellyfinBrowseID.itemId(of: "VL" + JellyfinBrowseID.playlist("c3")), "c3")
+        XCTAssertEqual(JellyfinBrowseID.itemId(of: JellyfinBrowseID.album("a1")), "a1")
+        XCTAssertNil(JellyfinBrowseID.itemId(of: JellyfinBrowseID.album("")))
+        for youtube in ["UCabc", "MPREb_x", "VLPLabc", "OLAK5uy_x", "local:all", "jellyfin:t1"] {
+            XCTAssertFalse(JellyfinBrowseID.isJellyfin(youtube), youtube)
+            XCTAssertNil(JellyfinBrowseID.itemId(of: youtube), youtube)
+        }
+    }
+
     // MARK: BrowseType.of (BrowseTypeTest.kt)
 
     func testResolvesVLOLAKAndOLAKAlbumReleaseIdsAsAlbums() {

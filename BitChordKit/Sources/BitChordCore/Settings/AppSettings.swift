@@ -515,6 +515,12 @@ public final class AppSettings {
         didSet { writeCredential(.jellyfinPassword, jellyfinPassword) }
     }
 
+    /// The source the listener chose for Home, Search and the Library. Read ``activeMusicSource``
+    /// for the one in force: a choice of Jellyfin means nothing while no server is set up.
+    public var musicSource: CatalogSource = .youTubeMusic {
+        didSet { write(.musicSource, musicSource.rawValue) }
+    }
+
     // MARK: Scrobbling
 
     public var lastfmEnabled: Bool = false {
@@ -740,6 +746,12 @@ public final class AppSettings {
     public var isSMBConfigured: Bool { !smbHost.isEmpty && !smbShare.isEmpty }
     /// A Jellyfin sign-in needs an address and a user name; the password may be empty.
     public var isJellyfinConfigured: Bool { !jellyfinUrl.isEmpty && !jellyfinUsername.isEmpty }
+
+    /// ``musicSource``, except that Jellyfin falls back to YouTube Music once its server is
+    /// forgotten, so the app is never left showing a source with nothing behind it.
+    public var activeMusicSource: CatalogSource {
+        musicSource == .jellyfin && isJellyfinConfigured ? .jellyfin : .youTubeMusic
+    }
 
     // MARK: Actions
 
@@ -999,6 +1011,7 @@ public final class AppSettings {
         jellyfinUrl = readString(.jellyfinUrl) ?? ""
         jellyfinUsername = readString(.jellyfinUsername) ?? ""
         jellyfinPassword = readCredential(.jellyfinPassword)
+        musicSource = readEnum(.musicSource, default: .youTubeMusic)
 
         lastfmEnabled = readBool(.lastfmEnabled, default: false)
         lastfmUsername = readString(.lastfmUsername) ?? ""

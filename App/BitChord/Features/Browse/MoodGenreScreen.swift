@@ -49,7 +49,7 @@ struct MoodGenreScreen: View {
     }
 
     private func reload() {
-        let catalog = model.repository
+        let catalog = model.catalog
         let category = moodGenre
         Task { await page.load(category, catalog: catalog) }
     }
