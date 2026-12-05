@@ -289,13 +289,32 @@ public struct JellyfinMusicLibrary: Sendable {
 
     // MARK: - Library
 
-    /// The listener's library: hearted songs, and shelves for the albums and artists on the server.
+    /// What the Library screen calls the shelf of the listener's playlists, which it looks for by
+    /// name (it leads that shelf with the tile that makes a new one). The same as the YouTube
+    /// feed's, which this module cannot see.
+    static let playlistsShelfTitle = "Playlists"
+
+    /// The listener's library: hearted songs, and shelves for their playlists and for the albums and
+    /// artists on the server.
     public func library() async throws -> LibraryPage {
         async let liked = attempt { try await self.favoriteSongs(limit: 2_000) }
+        async let playlistRows = attempt { try await self.playlistEntities() }
         async let albumRows = attempt { try await self.allAlbums(limit: Self.shelfSize * 2) }
         async let artistRows = attempt { try await self.allArtists(limit: Self.shelfSize * 2) }
         async let favoriteAlbumRows = attempt { try await self.favoriteAlbums(limit: Self.shelfSize) }
         let shelves: [Result<HomeShelf?, Error>] = [
+            // Opened under the "VL" id, as the YouTube feed's playlists are and as the picker and the
+            // rename and delete paths name them, so the store matches a card to its playlist.
+            await playlistRows.map { rows in
+                rows.isEmpty ? nil : HomeShelf(
+                    title: Self.playlistsShelfTitle,
+                    items: rows.map { entity in
+                        ShelfItem(title: entity.name, subtitle: Self.subtitle(entity), thumbnailUrl: self.thumbnail(entity),
+                                  videoId: nil, browseId: "VL" + Self.browseId(entity))
+                    },
+                    moreBrowseId: ShelfID.playlists
+                )
+            },
             await favoriteAlbumRows.map { shelf("Favorite albums", entities: $0, more: ShelfID.favoriteAlbums) },
             await albumRows.map { shelf("Albums", entities: $0, more: ShelfID.albums) },
             await artistRows.map { shelf("Artists", entities: $0, more: ShelfID.artists) },

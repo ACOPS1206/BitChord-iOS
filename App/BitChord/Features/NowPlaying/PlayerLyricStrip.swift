@@ -228,6 +228,7 @@ private struct SyncedLyricStripLine: View {
                     typeface: LyricTypeface.strip.scaled(for: UIContentSizeCategory(dynamicTypeSize)),
                     room: 0,
                     sweeps: true,
+                    characterSync: settings.lyricsCharacterSync,
                     rises: false,
                     feather: true,
                     maxLines: 1,

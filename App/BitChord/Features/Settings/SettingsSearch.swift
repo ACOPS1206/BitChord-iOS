@@ -52,7 +52,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          spatialAudio, equalizer
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient, driftingBackdrop,
-         animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur,
+         animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur, lyricsCharacterSync,
          lyricsSources, translationLanguage
     // Storage
     case songCacheLimit, clearSongCache, clearImageCache
@@ -149,6 +149,7 @@ enum SettingsCatalog {
         if v.syncedLyrics {
             appearance += [
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
+                row(.lyricsCharacterSync, L10n.lyricsCharacterSync, "lyrics", "word", "letter", "karaoke"),
                 row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib", "musixmatch"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
             ]

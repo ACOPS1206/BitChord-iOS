@@ -387,6 +387,17 @@ final class WordSyncTests: XCTestCase {
         XCTAssertEqual(emoji.revealedChars(200), 5, accuracy: 0.01)
     }
 
+    func testWithoutLetterSyncEachWordLightsWholeAsItStarts() {
+        XCTAssertEqual(line.revealedChars(999, byCharacter: false), 0)
+        XCTAssertEqual(line.revealedChars(1_000, byCharacter: false), 3, "\"one\", whole, at its first instant")
+        XCTAssertEqual(line.revealedChars(1_200, byCharacter: false), 3)
+        XCTAssertEqual(line.revealedChars(1_800, byCharacter: false), 3, "held through the pause")
+        XCTAssertEqual(line.revealedChars(2_000, byCharacter: false), 7)
+        // On, the highlight crosses the word as it is sung.
+        XCTAssertEqual(line.revealedChars(1_250), 1.5, accuracy: 0.01)
+        XCTAssertEqual(line.revealedChars(1_250, byCharacter: true), line.revealedChars(1_250))
+    }
+
     func testEachWordRisesAndStaysUntilTheLineIsOver() {
         XCTAssertEqual(line.wordLift(0, 1_000), 0, accuracy: 0.001)
         XCTAssertGreaterThan(line.wordLift(0, 1_300), 0)

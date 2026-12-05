@@ -14,8 +14,9 @@ import UIKit
 // expensive part, and at a quarter of the size it costs a sixteenth as much for the same look.
 //
 // On each beat of the bass (see ArtworkBassRegion and DSP's BassOnsetDetector) one part of the cover
-// glows: a darker region of it, in its own colour, swells over a fifth of a second and fades over a
-// second, moving with the layers it is part of.
+// swells: the colours already on the backdrop there are drawn again, enlarged about that part and a
+// little stronger, over a fifth of a second, and settle back over a second, moving with the layers
+// they are part of. No colour is added that was not there.
 
 /// Where the player hears the bass from: whether to listen, and the newest beat.
 struct BassBeatFeed {
@@ -144,12 +145,29 @@ private struct ArtworkDrift: View {
         }
     }
 
-    /// The region's colour, swelling on each `beat` and fading. Drawn at the layers' reduced size
-    /// like them, through the same four turns and orbits, so the glow stays on its part of the cover.
+    /// The cover's own colours at the region, enlarged on each `beat` and settling back. Drawn like
+    /// the layers, through the same filters and the same four turns and orbits at the layers' reduced
+    /// size, so what grows is what is already there, on its part of the cover; only the region's
+    /// soft mask lets it through.
+    @ViewBuilder
     private func pulse(_ region: ArtworkBassRegion, small: CGSize, full: CGSize, time: TimeInterval) -> some View {
         KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
             let intensity = min(1, max(0, amount))
-            region.color
+            if intensity > 0.002 {
+                let zoom = 1 + ArtworkBassPulse.growth * intensity
+                Canvas { context, size in
+                    let resolved = context.resolve(Image(uiImage: tile))
+                    for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                        Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
+                    }
+                }
+                .frame(width: small.width, height: small.height)
+                .blur(radius: Self.blurRadius / Self.reduction)
+                .saturation(1.25)
+                .brightness(-0.12)
+                .scaleEffect(Self.reduction, anchor: .topLeading)
+                .frame(width: full.width, height: full.height, alignment: .topLeading)
+                .clipped()
                 .opacity(ArtworkBassPulse.peakOpacity * intensity)
                 .mask {
                     Canvas { context, size in
@@ -159,8 +177,8 @@ private struct ArtworkDrift: View {
                         var overlay = context
                         overlay.opacity = stages.blend
                         for layer in ArtworkDriftLayers.at(size: size, time: time) {
-                            Self.paint(inner, tile: tile.size, in: context, layer: layer)
-                            Self.paint(outer, tile: tile.size, in: overlay, layer: layer)
+                            Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
+                            Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: region.centroid)
                         }
                     }
                     .frame(width: small.width, height: small.height)
@@ -169,6 +187,7 @@ private struct ArtworkDrift: View {
                     .scaleEffect(Self.reduction, anchor: .topLeading)
                     .frame(width: full.width, height: full.height, alignment: .topLeading)
                 }
+            }
         } keyframes: { _ in
             let peak = ArtworkBassPulse.peak(strength: ArtworkBassPulse.strength(of: beat))
             LinearKeyframe(peak, duration: ArtworkBassPulse.riseSeconds,
@@ -181,7 +200,9 @@ private struct ArtworkDrift: View {
         .clipped()
     }
 
-    private static func paint(_ image: GraphicsContext.ResolvedImage, tile: CGSize, in context: GraphicsContext, layer: Layer) {
+    /// One layer of `image`, optionally enlarged by `zoom` about `about` (fractions of the tile).
+    private static func paint(_ image: GraphicsContext.ResolvedImage, tile: CGSize, in context: GraphicsContext, layer: Layer,
+                              zoom: CGFloat = 1, about: CGPoint = CGPoint(x: 0.5, y: 0.5)) {
         guard tile.width > 0, tile.height > 0 else { return }
         var drawing = context
         drawing.translateBy(x: layer.center.x, y: layer.center.y)
@@ -189,6 +210,12 @@ private struct ArtworkDrift: View {
         let scale = layer.edge / min(tile.width, tile.height)
         let width = tile.width * scale
         let height = tile.height * scale
+        if zoom != 1 {
+            let pivot = CGPoint(x: (about.x - 0.5) * width, y: (about.y - 0.5) * height)
+            drawing.translateBy(x: pivot.x, y: pivot.y)
+            drawing.scaleBy(x: zoom, y: zoom)
+            drawing.translateBy(x: -pivot.x, y: -pivot.y)
+        }
         drawing.draw(image, in: CGRect(x: -width / 2, y: -height / 2, width: width, height: height))
     }
 }

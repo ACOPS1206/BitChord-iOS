@@ -36,6 +36,8 @@ struct LyricVoiceStyle: Equatable {
     var room: CGFloat = 0
     /// Word-synced lines sweep; others light whole.
     var sweeps = true
+    /// The sweep crosses each word letter by letter (the setting); off, a word lights whole as it starts.
+    var characterSync = true
     /// Words lift and held notes swell (off with Reduce Motion).
     var rises = true
     /// The sweep's edge is feathered (only on the line being sung).
@@ -278,7 +280,7 @@ final class LyricLineUIView: UIView, LyricClockListener {
         } else if position <= line.timeMs {
             return
         } else {
-            revealed = line.revealedChars(position)
+            revealed = line.revealedChars(position, byCharacter: style.characterSync)
         }
         if revealed <= 0 { return }
         if style.feather, revealed < Float(layout.length) {

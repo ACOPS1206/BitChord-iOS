@@ -189,15 +189,18 @@ final class JellyfinMusicLibraryTests: XCTestCase {
             if queryValue(request, "Filters") == "IsFavorite", queryValue(request, "IncludeItemTypes") == "Audio" {
                 return list([track("t1", "One More Time", favorite: true)])
             }
+            if queryValue(request, "IncludeItemTypes") == "Playlist" { return list([playlistItem("p1", "Road trip", count: 3)]) }
             let plainAlbums = queryValue(request, "IncludeItemTypes") == "MusicAlbum" && queryValue(request, "Filters") == nil
             return plainAlbums ? list([album("al1", "Discovery")]) : list([])
         }
         stub.register(host: "jf.example.com", path: "/Artists/AlbumArtists", method: "GET") { _ in list([artistItem("ar1", "Daft Punk")]) }
         let page = try await makeLibrary().library()
         XCTAssertEqual(page.likedSongs.map(\.videoId), ["jellyfin:t1"])
-        XCTAssertEqual(page.shelves.map(\.title), ["Albums", "Artists"])
-        XCTAssertEqual(page.shelves[1].items.first?.browseId, "jellyfin:artist:ar1")
-        XCTAssertEqual(page.shelves[0].moreBrowseId, JellyfinMusicLibrary.ShelfID.albums)
+        XCTAssertEqual(page.shelves.map(\.title), ["Playlists", "Albums", "Artists"], "the listener's own playlists lead, as on the YouTube feed")
+        XCTAssertEqual(page.shelves[0].items.first?.browseId, "VLjellyfin:playlist:p1")
+        XCTAssertEqual(page.shelves[0].moreBrowseId, JellyfinMusicLibrary.ShelfID.playlists)
+        XCTAssertEqual(page.shelves[2].items.first?.browseId, "jellyfin:artist:ar1")
+        XCTAssertEqual(page.shelves[1].moreBrowseId, JellyfinMusicLibrary.ShelfID.albums)
     }
 
     func testPlaylistsAreListedWithTheirSizeAndOpenUnderAVLId() async throws {

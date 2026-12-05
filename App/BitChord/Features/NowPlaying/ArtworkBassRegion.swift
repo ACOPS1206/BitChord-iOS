@@ -1,23 +1,25 @@
 import SwiftUI
 import UIKit
 
-// Which part of the cover lights up on the bass beat. The growth stages and the mask drawing are
-// adapted from LiquidTune (ACOPS1206/LiquidTune, App/ArtworkViews.swift); choosing the colour is
+// Which part of the cover swells on the bass beat. The growth stages and the mask drawing are
+// adapted from LiquidTune (ACOPS1206/LiquidTune, App/ArtworkViews.swift); choosing the region is
 // BitChord's own.
 //
 // The cover is shrunk to 20×20 and its pixels are sorted into twelve hues. Each hue is scored by
-// how well it would glow over the dark backdrop: vivid (saturated), neither dim nor washed out, and
+// how well it would show over the dark backdrop: vivid (saturated), neither dim nor washed out, and
 // big enough to read but not so big that it is the backdrop already. The best hue's pixels are the
-// region, and their average, lifted to a brightness that shows, is the colour. A cover with no
-// colour in it (black and white) glows with its lightest part instead.
+// region. A cover with no colour in it (black and white) uses its lightest part instead.
 //
-// For each of five growth stages the region becomes a soft grayscale mask — white on its pixels,
-// fading out with distance — and the player draws the colour through the mask, growing from one
-// stage to the next as the beat's strength rises and shrinking again as it fades.
+// The beat paints no colour of its own: the player draws the cover's own pixels again, over the
+// backdrop that already shows them, enlarged about the region's centre, so a colour that is already
+// there grows rather than a new one appearing. For each of five growth stages the region becomes a
+// soft grayscale mask — white on its pixels, fading out with distance — that the enlarged copy is
+// drawn through, growing from one stage to the next as the beat's strength rises and shrinking again
+// as it fades.
 
 struct ArtworkBassRegion {
-    /// The region's glow: the average of its pixels, lifted to show over the dark backdrop.
-    let color: Color
+    /// Where the region is in the cover, as fractions of its width and height.
+    let centroid: CGPoint
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
 
@@ -34,8 +36,7 @@ struct ArtworkBassRegion {
         let distances = distances(keys: analysis.keys, matching: analysis.key, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        let glow = glowColor(red: analysis.red, green: analysis.green, blue: analysis.blue, count: analysis.count)
-        return ArtworkBassRegion(color: Color(.sRGB, red: glow.red, green: glow.green, blue: glow.blue), masks: masks)
+        return ArtworkBassRegion(centroid: centroid(keys: analysis.keys, matching: analysis.key, side: side), masks: masks)
     }
 
     // MARK: Pixels
@@ -169,18 +170,16 @@ struct ArtworkBassRegion {
         return region
     }
 
-    /// The glow's colour for a region of summed channels: its average, with brightness lifted to
-    /// at least ``glowBrightness`` so it shows over the dark backdrop whatever the cover's shade.
-    static func glowColor(red: Int, green: Int, blue: Int, count: Int) -> (red: Double, green: Double, blue: Double) {
-        guard count > 0 else { return (1, 1, 1) }
-        let r = Double(red) / Double(count), g = Double(green) / Double(count), b = Double(blue) / Double(count)
-        let high = max(r, g, b)
-        guard high > 0 else { return (1, 1, 1) }
-        let lift = max(1, glowBrightness * 255 / high)
-        return (min(1, r * lift / 255), min(1, g * lift / 255), min(1, b * lift / 255))
+    /// Where the region sits in the cover, as fractions (0…1) of its width and height: the mean of
+    /// its pixels' centres. The beat swells the cover's own colours about this point.
+    static func centroid(keys: [Int], matching key: Int, side: Int) -> CGPoint {
+        let matches = keys.indices.filter { keys[$0] == key }
+        guard !matches.isEmpty else { return CGPoint(x: 0.5, y: 0.5) }
+        let x = matches.reduce(0.0) { $0 + Double($1 % side) + 0.5 }
+        let y = matches.reduce(0.0) { $0 + Double($1 / side) + 0.5 }
+        let count = Double(matches.count) * Double(side)
+        return CGPoint(x: x / count, y: y / count)
     }
-
-    static let glowBrightness = 0.78
 
     /// Each pixel's distance, in pixels, to the nearest pixel of group `key`.
     static func distances(keys: [Int], matching key: Int, side: Int) -> [Double] {
@@ -223,8 +222,10 @@ enum ArtworkBassPulse {
     static let pollInterval = Duration.milliseconds(28)
     static let riseSeconds = 0.18
     static let fallSeconds = 1.12
-    /// The colour's opacity at full swell.
-    static let peakOpacity = 0.52
+    /// The enlarged copy's opacity at full swell, over the backdrop's own 0.34.
+    static let peakOpacity = 0.5
+    /// How much bigger the region's colours grow at full swell (1 + this).
+    static let growth: CGFloat = 0.4
 
     /// Whether `event` is a beat not yet drawn (`drawn` is the one that was) and still fresh.
     static func isNew(_ event: UInt64, after drawn: UInt64, nowMs: UInt64) -> Bool {

@@ -103,15 +103,13 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertLessThan(whole, base)
     }
 
-    func testTheGlowIsLiftedToShowButNeverDimmed() {
-        let dark = ArtworkBassRegion.glowColor(red: 60 * 4, green: 0, blue: 0, count: 4)
-        XCTAssertEqual(dark.red, ArtworkBassRegion.glowBrightness, accuracy: 1e-9)
-        XCTAssertEqual(dark.green, 0)
-        let bright = ArtworkBassRegion.glowColor(red: 255, green: 200, blue: 0, count: 1)
-        XCTAssertEqual(bright.red, 1, accuracy: 1e-9)
-        XCTAssertEqual(bright.green, 200.0 / 255, accuracy: 1e-9, "already bright: as it is")
-        let none = ArtworkBassRegion.glowColor(red: 0, green: 0, blue: 0, count: 0)
-        XCTAssertEqual(none.red, 1)
+    func testTheCentroidIsWhereTheRegionSitsAsFractionsOfTheCover() {
+        let left = [Int](repeating: -1, count: side * side).enumerated().map { $0.offset % side < 10 ? 3 : -1 }
+        let point = ArtworkBassRegion.centroid(keys: left, matching: 3, side: side)
+        XCTAssertEqual(point.x, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(point.y, 0.5, accuracy: 1e-9)
+        let none = ArtworkBassRegion.centroid(keys: left, matching: 7, side: side)
+        XCTAssertEqual(none, CGPoint(x: 0.5, y: 0.5), "nothing to swell about: the middle")
     }
 
     func testMasksGrowFromTheRegionOutward() {
@@ -150,9 +148,8 @@ final class ArtworkBassRegionTests: XCTestCase {
             XCTAssertEqual(mask.cgImage?.width, side)
             XCTAssertEqual(mask.cgImage?.height, side)
         }
-        var red: CGFloat = 0
-        UIColor(region.color).getRed(&red, green: nil, blue: nil, alpha: nil)
-        XCTAssertEqual(red, ArtworkBassRegion.glowBrightness, accuracy: 0.05, "the red half, lifted")
+        XCTAssertEqual(region.centroid.x, 0.25, accuracy: 0.03, "the red half, on the left")
+        XCTAssertEqual(region.centroid.y, 0.5, accuracy: 0.03)
     }
 
     func testOnlyAFreshNewBeatIsDrawn() {

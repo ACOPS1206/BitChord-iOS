@@ -302,6 +302,9 @@ struct SettingsScreen: View {
         case .lyricsBlur:
             SettingsToggleRow(symbol: "aqi.medium", title: L10n.blurUnfocusedLyrics,
                               subtitle: L10n.blurUnfocusedLyricsSubtitle, isOn: $settings.lyricsBlur)
+        case .lyricsCharacterSync:
+            SettingsToggleRow(symbol: "textformat.abc", title: L10n.lyricsCharacterSync,
+                              subtitle: L10n.lyricsCharacterSyncSubtitle, isOn: $settings.lyricsCharacterSync)
         case .lyricsSources:
             let names = LyricsSource.allCases.filter { settings.lyricsSources.contains($0) }.map(\.label)
             SettingsRow(symbol: "globe", title: L10n.lyricsSources,

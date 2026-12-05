@@ -67,6 +67,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(s.directSourceStream, .off)
         XCTAssertTrue(s.syncedLyrics)
         XCTAssertTrue(s.lyricsBlur)
+        XCTAssertTrue(s.lyricsCharacterSync)
         XCTAssertEqual(s.lyricsOffsetMs, 0)
         XCTAssertEqual(s.translationLanguage, "")
         XCTAssertEqual(s.lyricsSources, Set(LyricsSource.allCases))
@@ -164,6 +165,7 @@ final class AppSettingsTests: XCTestCase {
         s.directSourceStream = .queueOnly
         s.syncedLyrics = false
         s.lyricsBlur = false
+        s.lyricsCharacterSync = false
         s.lyricsOffsetMs = 500
         s.translationLanguage = "es"
         s.lyricsSources = [.lrcLib, .genius]
@@ -261,6 +263,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(r.directSourceStream, .queueOnly)
         XCTAssertFalse(r.syncedLyrics)
         XCTAssertFalse(r.lyricsBlur)
+        XCTAssertFalse(r.lyricsCharacterSync)
         XCTAssertEqual(r.lyricsOffsetMs, 500)
         XCTAssertEqual(r.translationLanguage, "es")
         XCTAssertEqual(r.lyricsSources, [.lrcLib, .genius])
