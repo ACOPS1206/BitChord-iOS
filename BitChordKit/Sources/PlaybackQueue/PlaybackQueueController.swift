@@ -466,6 +466,18 @@ public final class PlaybackQueueController {
         return .done
     }
 
+    /// "Clear" on the queue's history: drops every entry behind the playing one. What's playing and
+    /// everything after it stay, and nothing restarts.
+    @discardableResult
+    public func clearHistory() -> QueueEditResult {
+        guard !controlsLocked else { return .refusedByHost }
+        let current = state.currentIndex
+        guard current > 0, state.songs.indices.contains(current) else { return .ignored }
+        onLocalIntent?()
+        removeItems(in: 0..<current)
+        return .done
+    }
+
     /// "Next" (the button, the lock screen, a headset, CarPlay). Repeat-all wraps to the top.
     @discardableResult
     public func skipToNext() -> QueueEditResult {

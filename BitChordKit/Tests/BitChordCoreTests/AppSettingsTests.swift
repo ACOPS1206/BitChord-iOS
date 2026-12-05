@@ -54,7 +54,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(s.reduceAnimation)
         XCTAssertFalse(s.reduceDynamicBlur)
         XCTAssertFalse(s.hideVolumeBar)
-        XCTAssertFalse(s.showQueueHistory)
+        XCTAssertTrue(s.showQueueHistory)
         XCTAssertFalse(s.hideSongStatus)
         XCTAssertTrue(s.fullBleedArtwork)
         XCTAssertFalse(s.legacyMeshGradient)
@@ -150,7 +150,7 @@ final class AppSettingsTests: XCTestCase {
         s.reduceAnimation = true
         s.reduceDynamicBlur = true
         s.hideVolumeBar = true
-        s.showQueueHistory = true
+        s.showQueueHistory = false
         s.hideSongStatus = true
         s.fullBleedArtwork = false
         s.legacyMeshGradient = true
@@ -244,7 +244,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(r.reduceAnimation)
         XCTAssertTrue(r.reduceDynamicBlur)
         XCTAssertTrue(r.hideVolumeBar)
-        XCTAssertTrue(r.showQueueHistory)
+        XCTAssertFalse(r.showQueueHistory)
         XCTAssertTrue(r.hideSongStatus)
         XCTAssertFalse(r.fullBleedArtwork)
         XCTAssertTrue(r.legacyMeshGradient)
