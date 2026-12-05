@@ -53,7 +53,7 @@ struct HomeScreen: View {
                         BrowseMessage(message: message, actionTitle: L10n.retry) { reload() }
                         // The feed needs a connection; what's already on the device doesn't.
                         Button(DownloadsText.offlineBackup) { model.router.open(.offlineBackup) }
-                            .glassButtonStyle(prominent: true)
+                            .buttonStyle(.borderedProminent)
                             .buttonBorderShape(.capsule)
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("home.offlineBackup")
@@ -218,7 +218,7 @@ struct SignInBanner: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(L10n.signIn, action: onSignIn)
-                .glassButtonStyle(prominent: true)
+                .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
         }
         .contentShape(Rectangle())
@@ -240,7 +240,7 @@ struct SignInBanner: View {
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(JellyfinText.jellyfin, action: onJellyfin)
-                .glassButtonStyle()
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("home.jellyfinBanner")
         }
@@ -261,7 +261,7 @@ struct BrowseMessage: View {
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .glassButtonStyle()
+                    .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
             }
         }

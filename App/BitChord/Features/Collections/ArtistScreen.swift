@@ -252,7 +252,7 @@ private struct StatChip: View {
         .foregroundStyle(palette.onBackgroundVariantColor)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .glassSurface(in: Capsule(), fallback: .ultraThinMaterial)
+        .background(.ultraThinMaterial, in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }

@@ -94,7 +94,7 @@ struct EmptyStateView: View {
             if let message { Text(message) }
         } actions: {
             if let actionTitle, let action {
-                Button(actionTitle, action: action).glassButtonStyle()
+                Button(actionTitle, action: action).buttonStyle(.bordered)
             }
         }
     }
@@ -111,7 +111,7 @@ struct ErrorStateView: View {
         } description: {
             if let message, !message.isEmpty { Text(message) }
         } actions: {
-            Button(L10n.retry, action: retry).glassButtonStyle()
+            Button(L10n.retry, action: retry).buttonStyle(.bordered)
         }
         .accessibilityIdentifier("errorState")
     }

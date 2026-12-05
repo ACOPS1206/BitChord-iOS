@@ -1114,9 +1114,7 @@ struct LyricsTranslationDisc: View {
         let tint: Double = (!enabled || state == .sameLanguage) ? 0.42 : (active ? 1 : 0.78)
         Button(action: action) {
             ZStack {
-                Circle().fill(Color.clear)
-                    .glassSurface(in: Circle(), fallback: Color.white.opacity(active ? 0.34 : 0.18),
-                                  tint: active ? Color.white.opacity(0.3) : nil, interactive: true)
+                Circle().fill(.white.opacity(active ? 0.34 : 0.18))
                 if loading {
                     ProgressView()
                         .controlSize(.small)

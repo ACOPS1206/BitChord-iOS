@@ -250,7 +250,7 @@ struct MessageState: View {
                 .multilineTextAlignment(.center)
             if let actionLabel, let action {
                 Button(actionLabel, action: action)
-                    .glassButtonStyle(prominent: true)
+                    .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
             }
         }

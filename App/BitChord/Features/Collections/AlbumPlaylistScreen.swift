@@ -402,7 +402,7 @@ struct DetailSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 46)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous), fallback: .ultraThinMaterial)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
         .padding(.horizontal, CollectionsMetrics.headerGutter)
         .padding(.bottom, 10)

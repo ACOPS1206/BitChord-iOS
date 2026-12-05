@@ -62,7 +62,7 @@ struct PartyMembersDrawer: View {
         .padding(.top, 24)
         .padding(.bottom, 16)
         .fittedSheet()
-        .glassSheetBackground(.ultraThinMaterial)
+        .presentationBackground(.ultraThinMaterial)
         .environment(\.colorScheme, .dark)
     }
 

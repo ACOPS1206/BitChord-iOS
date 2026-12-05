@@ -35,7 +35,8 @@ struct ProfileSwitcher: View {
             },
             onOpenSettings: { Self.openSettings(router) }
         )
-        .glassSheetBackground(.thinMaterial, solid: model.settings.reduceDynamicBlur ? Color(.systemBackground) : nil)
+        .presentationBackground(model.settings.reduceDynamicBlur ? AnyShapeStyle(Color(.systemBackground))
+                                                                  : AnyShapeStyle(.thinMaterial))
         .presentationDragIndicator(.visible)
     }
 }

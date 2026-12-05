@@ -97,6 +97,13 @@ struct MiniPlayer: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .background {
+            if settings.reduceDynamicBlur {
+                shape.fill(Color(.secondarySystemBackground))
+            } else {
+                shape.fill(.regularMaterial)
+            }
+        }
         .overlay(alignment: .bottom) {
             MiniPlayerProgress()
                 .padding(.horizontal, 22)
@@ -104,10 +111,6 @@ struct MiniPlayer: View {
         }
         .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
         .clipShape(shape)
-        // After the clip, so the glass keeps its own edge and shadow. With "Reduce dynamic blur"
-        // on (or before iOS 26) the bar is the frosted or solid fill it always was.
-        .glassSurface(in: shape, fallback: settings.reduceDynamicBlur
-                      ? AnyShapeStyle(Color(.secondarySystemBackground)) : AnyShapeStyle(.regularMaterial))
         .contentShape(shape)
         .onTapGesture {
             // Deliberately silent (Android): the sheet rising is its own confirmation.

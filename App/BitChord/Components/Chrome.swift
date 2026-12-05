@@ -100,7 +100,7 @@ struct QueueNoticeView: View {
         .font(AppTheme.Typeface.bodySmall.weight(.semibold))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassSurface(in: Capsule(), fallback: .thinMaterial)
+        .background(.thinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
         .accessibilityIdentifier("queueNotice")
     }
