@@ -364,6 +364,10 @@ final class PlayerController {
     @discardableResult
     func clearQueue() -> QueueEditResult { refusalNotice(queue.clearUserQueue()) }
 
+    /// "Clear" on the queue's history: the songs behind the playing one.
+    @discardableResult
+    func clearHistory() -> QueueEditResult { refusalNotice(queue.clearHistory()) }
+
     // MARK: - Transport
 
     func togglePlayPause() {
