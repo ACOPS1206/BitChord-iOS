@@ -58,7 +58,7 @@ Where iOS cannot do what Android does, the port uses the closest iOS equivalent 
 - Sign in with a Google account for your YouTube Music library, playlists and history. You can add several accounts and switch between personal and brand profiles.
 - Download tracks for offline play, with metadata and lyrics written into the file.
 - Import your own audio files from the Files app.
-- Play music from SMB and WebDAV shares and Jellyfin servers on your network, or make your Jellyfin server the music source for the whole app (Home, Search, Library, playlists and favourites) in place of YouTube Music.
+- Play music from SMB and WebDAV shares and Jellyfin servers on your network, or make your Jellyfin server the music source for the whole app (Home, Search, Library, playlists and favourites) in place of YouTube Music, or a music folder or `.zip` / `.tar` / `.tar.gz` file on your device (read in place, never copied).
 - Export and import settings and listening history as a JSON file.
 
 ### Look and feel

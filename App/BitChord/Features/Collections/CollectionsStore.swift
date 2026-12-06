@@ -63,7 +63,10 @@ final class CollectionsStore {
             likeState: model.likeState,
             isJellyfinActive: { [unowned model] in model.isJellyfinActive },
             jellyfin: { [unowned model] in model.jellyfinLibrary },
-            jellyfinUser: { [unowned model] in model.jellyfinCredentials?.username }
+            jellyfinUser: { [unowned model] in model.jellyfinCredentials?.username },
+            isLocalActive: { [unowned model] in model.isLocalActive },
+            local: { [unowned model] in model.localLibrary },
+            localName: { [unowned model] in model.settings.localSourceName }
         )
         #if DEBUG
         if CollectionsDemoService.isRequested { service = CollectionsDemoService(live: live, repository: model.repository) }

@@ -559,7 +559,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Home, Explore, Search, Library, History and the album, artist and playlist pages show one source at a time. Jellyfin needs a server set up below."
+            "value" : "Home, Explore, Search, Library, History and the album, artist and playlist pages show one source at a time. Jellyfin needs a server, and Local files a folder or archive, set up below."
           }
         }
       }

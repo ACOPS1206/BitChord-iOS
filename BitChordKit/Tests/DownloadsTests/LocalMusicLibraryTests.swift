@@ -84,7 +84,8 @@ final class LocalMusicLibraryTests: XCTestCase {
     }
 
     private func library(root: URL? = URL(fileURLWithPath: "/Music"), kind: LocalFolderIndex.Kind = .folder) -> LocalMusicLibrary {
-        LocalMusicLibrary(index: LocalFolderIndex(kind: kind, name: "Music", tracks: tracks()), root: root, artDirectory: URL(fileURLWithPath: "/art"))
+        LocalMusicLibrary(index: LocalFolderIndex(kind: kind, name: "Music", tracks: tracks()), root: root,
+                          artDirectory: URL(fileURLWithPath: "/art"), unpackDirectory: URL(fileURLWithPath: "/Unpacked"))
     }
 
     func testAnAlbumPageIsInDiscAndTrackOrder() throws {
@@ -98,12 +99,12 @@ final class LocalMusicLibraryTests: XCTestCase {
         XCTAssertEqual(page.thumbnailUrl, "file:///art/cover2.jpg")
     }
 
-    func testAFolderRowNamesItsFileAndAnArchiveRowDoesNot() throws {
+    func testARowNamesItsFileOrWhereItWillBeUnpacked() throws {
         let song = try XCTUnwrap(library().song(forID: LocalTrack.id(forPath: "Ann/First/01 Hello.mp3")))
         XCTAssertEqual(song.localUri, "file:///Music/Ann/First/01%20Hello.mp3")
         XCTAssertEqual(song.durationText, "3:20")
         let archived = try XCTUnwrap(library(root: nil, kind: .archive).song(forID: LocalTrack.id(forPath: "Ann/First/01 Hello.mp3")))
-        XCTAssertNil(archived.localUri)
+        XCTAssertEqual(archived.localUri, "file:///Unpacked/\(LocalNaming.hash(archived.videoId)).mp3")
     }
 
     func testArtistPageListsTheirAlbums() throws {

@@ -1,15 +1,23 @@
 import BitChordCore
+import Downloads
 import Foundation
 import NetworkLibrary
 
-// The app's active music source: YouTube Music, or the listener's Jellyfin server. One setting
-// (`AppSettings.musicSource`) decides which of the two Home, Explore, Search, Library, History and
+// The app's active music source: YouTube Music, the listener's Jellyfin server, or a music folder
+// or archive on this device. One setting
+// (`AppSettings.musicSource`) decides which of the three Home, Explore, Search, Library, History and
 // the album / artist / playlist pages show; the two are never blended. iOS-only: the Android app
 // has no Jellyfin source.
 
 extension AppModel {
     /// Whether Jellyfin is the source in force (chosen, and with a server set up).
     var isJellyfinActive: Bool { settings.activeMusicSource == .jellyfin }
+
+    /// Whether the local source (a music folder or archive) is the source in force.
+    var isLocalActive: Bool { settings.activeMusicSource == .localFiles }
+
+    /// The chosen folder or archive as a catalogue, nil until one is set up and indexed.
+    var localLibrary: LocalMusicLibrary? { isLocalActive ? localSource.library : nil }
 
     /// The saved server's sign-in, nil until one is set up.
     var jellyfinCredentials: JellyfinCredentials? { JellyfinCredentials(settings: settings) }
@@ -20,6 +28,7 @@ extension AppModel {
     /// What Home, Explore and Search read.
     var catalog: BrowseCatalog {
         if isJellyfinActive, let library = jellyfinLibrary { return JellyfinCatalog(library: library, likeState: likeState) }
+        if let library = localLibrary { return LocalCatalog(library: library) }
         return repository
     }
 
@@ -27,6 +36,7 @@ extension AppModel {
     /// YouTube sign-in (a file on this device has nothing to rate).
     func canRate(_ song: Song) -> Bool {
         if JellyfinConfig.isJellyfinId(song.videoId) { return jellyfinCredentials != nil }
+        if LocalTrack.isLocalID(song.videoId) { return false }
         return accounts.isSignedIn && song.localUri == nil
     }
 
@@ -36,17 +46,19 @@ extension AppModel {
         if isJellyfinActive, let credentials = jellyfinCredentials {
             return "jellyfin|\(credentials.rootUrl)|\(credentials.username)"
         }
+        if isLocalActive { return "local|\(settings.localSourceName)|\(localSource.revision)" }
         return accounts.listenerKey
     }
 
-    /// Whether the source has a listener: a Jellyfin account always does (the server is set up);
-    /// YouTube Music needs its sign-in.
-    var sourceIsSignedIn: Bool { isJellyfinActive || accounts.isSignedIn }
+    /// Whether the source has a listener: a Jellyfin account always does (the server is set up), a
+    /// folder has no account at all; YouTube Music needs its sign-in.
+    var sourceIsSignedIn: Bool { isJellyfinActive || isLocalActive || accounts.isSignedIn }
 
     /// Which catalogue Explore and Search are reading, so a switch reloads them. Unlike
     /// ``sourceListenerKey`` it doesn't change when a YouTube listener signs in or out.
     var catalogKey: String {
-        isJellyfinActive ? (sourceListenerKey ?? "jellyfin") : "youtube"
+        if isLocalActive { return sourceListenerKey ?? "local" }
+        return isJellyfinActive ? (sourceListenerKey ?? "jellyfin") : "youtube"
     }
 }
 

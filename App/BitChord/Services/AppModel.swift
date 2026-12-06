@@ -150,6 +150,17 @@ final class AppModel {
     /// first track that needs to know whether it is saved.
     @ObservationIgnored private(set) lazy var downloadLibrary = DownloadLibrary.live()
 
+    /// The music folder or archive chosen as the local source: its index, covers and the cache of
+    /// unpacked archive tracks. Opened on first use.
+    @ObservationIgnored private(set) lazy var localSource: LocalSourceStore = {
+        let store = LocalSourceStore(directory: URL.applicationSupportDirectory
+            .appending(path: "BitChord", directoryHint: .isDirectory)
+            .appending(path: "LocalSource", directoryHint: .isDirectory))
+        // The setting only says whether one is set up; a source whose original has gone is not.
+        if store.isConfigured != settings.isLocalSourceConfigured { settings.localSourceName = store.config?.name ?? "" }
+        return store
+    }()
+
     /// Artist pictures, pages and genres, kept on this device. Loaded at launch (`start()`).
     @ObservationIgnored private(set) lazy var replayFacts = ReplayArtistFacts.standard(
         genresEnabled: ReplayText.genresAvailable(settings: settings)
@@ -378,6 +389,7 @@ final class AppModel {
         offlineBackup.savedSongs = { [weak self] in self?.downloadLibrary.songs(includeImported: false) ?? [] }
         offlineBackup.atmosAllowed = sources.atmosAllowed
         sources.networkSource = { [weak self] song in self?.networkSource(for: song) }
+        sources.localSource = { [weak self] song in self?.localPlayableSource(for: song) }
         sources.canSubstitute = { [sourceResolver] request in sourceResolver.canSubstituteForYouTube(request) }
         player.rate = { [weak self] videoId, status in
             guard let self else { return }
@@ -589,6 +601,22 @@ final class AppModel {
         let record = library.records[song.videoId]
         let isYouTube = record.map { $0.origin == .download && url.pathExtension.lowercased() == "m4a" && ($0.downloadFormat?.hasPrefix("AAC") ?? true) } ?? false
         return SavedAudioFile(url: url, isYouTubeOrigin: isYouTube)
+    }
+
+    /// A track of the local source plays from its file in the folder, or from the copy unpacked from
+    /// its archive just before it plays.
+    private func localPlayableSource(for song: Song) -> PlayableItem.Source? {
+        guard LocalTrack.isLocalID(song.videoId), settings.isLocalSourceConfigured else { return nil }
+        let store = localSource
+        if let library = store.library, let track = library.track(forID: song.videoId), library.index.kind == .folder,
+           let url = library.fileURL(of: track) {
+            return .file(url)
+        }
+        let videoId = song.videoId
+        return .asset {
+            guard let url = try await store.playableURL(forVideoId: videoId) else { throw PlaybackSourceError.missingLocalFile(URL(fileURLWithPath: videoId)) }
+            return AVURLAsset(url: url)
+        }
     }
 
     private func networkSource(for song: Song) -> (any AudioRangeDataSource)? {
