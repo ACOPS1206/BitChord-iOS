@@ -104,6 +104,12 @@ BitChord is distributed as an IPA through a sideloading source.
 
 To update, install the new version over the old one. Downloads, library and settings carry over.
 
+### Download test IPA
+
+[**Download test IPA**](https://github.com/ACOPS1206/BitChord-iOS/releases/download/test-ipa/BitChord-test.ipa) · [build notes](https://github.com/ACOPS1206/BitChord-iOS/releases/tag/test-ipa)
+
+An unsigned build of the latest changes, made by the [Test IPA workflow](.github/workflows/test-ipa.yml) on every push to `claude/all-changes`. It can also be started by hand from the Actions tab. Sideload it with AltStore, SideStore or Sideloadly, which sign it with your own Apple ID. It may be less stable than the release above, and it can replace a release install of the same app.
+
 ## Building from source
 
 ### What you need
@@ -155,7 +161,7 @@ scripts/kit-test.sh --filter LyricsTests # one module's tests
 scripts/kit-build-ios.sh                 # compile BitChordKit for the iOS Simulator
 scripts/app-build.sh                     # compile the app, extensions and test bundles
 scripts/sim-test.sh                      # run the BitChord test plan on the "iPhone 16" simulator
-scripts/make-ipa.sh                      # build an unsigned Release IPA in build/
+scripts/make-ipa.sh                      # build an unsigned Release IPA in build/ (extra arguments go to xcodebuild)
 scripts/verify-ipa.sh build/<file>.ipa   # check an IPA's signature and app-group entitlements
 ```
 
