@@ -59,6 +59,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(s.fullBleedArtwork)
         XCTAssertFalse(s.legacyMeshGradient)
         XCTAssertTrue(s.driftingBackdrop)
+        XCTAssertFalse(s.driftingBackdropOffInLowPower)
         XCTAssertEqual(s.lastPlayerScreen, .main)
         XCTAssertTrue(s.animatedCanvas)
         XCTAssertFalse(s.canvasOverCellular)
@@ -157,6 +158,7 @@ final class AppSettingsTests: XCTestCase {
         s.fullBleedArtwork = false
         s.legacyMeshGradient = true
         s.driftingBackdrop = false
+        s.driftingBackdropOffInLowPower = true
         s.lastPlayerScreen = .lyrics
         s.animatedCanvas = false
         s.canvasOverCellular = true
@@ -255,6 +257,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(r.fullBleedArtwork)
         XCTAssertTrue(r.legacyMeshGradient)
         XCTAssertFalse(r.driftingBackdrop)
+        XCTAssertTrue(r.driftingBackdropOffInLowPower)
         XCTAssertEqual(r.lastPlayerScreen, .lyrics)
         XCTAssertFalse(r.animatedCanvas)
         XCTAssertTrue(r.canvasOverCellular)

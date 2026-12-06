@@ -14,4 +14,6 @@ enum PlayerBackdropText {
 
     static var drifting: String { tr("player_backdrop_drifting") }
     static var driftingSubtitle: String { tr("player_backdrop_drifting_subtitle") }
+    static var lowPower: String { tr("player_backdrop_low_power") }
+    static var lowPowerSubtitle: String { tr("player_backdrop_low_power_subtitle") }
 }

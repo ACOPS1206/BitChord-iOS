@@ -14,6 +14,30 @@
         }
       }
     },
+    "player_backdrop_low_power" : {
+      "comment" : "Settings toggle: stop the moving backdrop while Low Power Mode is on. iOS-only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause backdrop in Low Power Mode"
+          }
+        }
+      }
+    },
+    "player_backdrop_low_power_subtitle" : {
+      "comment" : "Subtitle of the toggle that stops the moving backdrop in Low Power Mode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves battery. Off, the backdrop and its bass swell keep going while Low Power Mode is on."
+          }
+        }
+      }
+    },
     "player_backdrop_drifting_subtitle" : {
       "comment" : "Subtitle of the moving backdrop toggle.",
       "extractionState" : "manual",

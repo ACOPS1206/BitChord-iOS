@@ -278,6 +278,9 @@ struct SettingsScreen: View {
         case .driftingBackdrop:
             SettingsToggleRow(symbol: "wind", title: PlayerBackdropText.drifting,
                               subtitle: PlayerBackdropText.driftingSubtitle, isOn: $settings.driftingBackdrop)
+        case .driftingBackdropLowPower:
+            SettingsToggleRow(symbol: "battery.50percent", title: PlayerBackdropText.lowPower,
+                              subtitle: PlayerBackdropText.lowPowerSubtitle, isOn: $settings.driftingBackdropOffInLowPower)
         case .animatedCoverArt:
             SettingsToggleRow(symbol: "play.square.stack", title: L10n.animatedCoverArt,
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)

@@ -7,16 +7,19 @@ final class ArtworkDriftTests: XCTestCase {
     func testItIsOnOnlyWhenNothingAsksTheAppToMoveOrBlurLess() {
         func on(
             enabled: Bool = true, reduceAnimation: Bool = false, reduceDynamicBlur: Bool = false,
-            legacyMesh: Bool = false
+            legacyMesh: Bool = false, lowPowerMode: Bool = false, offInLowPower: Bool = false
         ) -> Bool {
             ArtworkDriftPolicy.isOn(enabled: enabled, reduceAnimation: reduceAnimation, reduceDynamicBlur: reduceDynamicBlur,
-                                    legacyMesh: legacyMesh)
+                                    legacyMesh: legacyMesh, lowPowerMode: lowPowerMode, offInLowPower: offInLowPower)
         }
         XCTAssertTrue(on())
         XCTAssertFalse(on(enabled: false), "the setting")
         XCTAssertFalse(on(reduceAnimation: true))
         XCTAssertFalse(on(reduceDynamicBlur: true))
         XCTAssertFalse(on(legacyMesh: true), "the legacy blobs are a backdrop of their own")
+        XCTAssertTrue(on(lowPowerMode: true), "Low Power Mode alone does not stop it")
+        XCTAssertFalse(on(lowPowerMode: true, offInLowPower: true), "unless the listener asked for that")
+        XCTAssertTrue(on(offInLowPower: true), "the choice does nothing while Low Power Mode is off")
     }
 
     func testFourLayersTwoFixedToTheMiddleAndTwoCirclingIt() {

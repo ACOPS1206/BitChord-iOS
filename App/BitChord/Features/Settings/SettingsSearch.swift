@@ -51,7 +51,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, crossfade, automix, automixPerformance, skipSilence,
          spatialAudio, equalizer
     // Appearance
-    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient, driftingBackdrop,
+    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient, driftingBackdrop, driftingBackdropLowPower,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur, lyricsCharacterSync,
          lyricsSources, translationLanguage
     // Storage
@@ -135,6 +135,7 @@ enum SettingsCatalog {
             row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
             row(.driftingBackdrop, PlayerBackdropText.drifting, "background", "player", "motion", "colours"),
+            row(.driftingBackdropLowPower, PlayerBackdropText.lowPower, "battery", "low power", "background", "player"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify"),

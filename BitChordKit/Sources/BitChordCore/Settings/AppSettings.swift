@@ -320,10 +320,17 @@ public final class AppSettings {
     }
 
     /// Slowly drifting colours from the cover over the player's backdrop. iOS-only (the Android app
-    /// has no such layer). Stands down by itself under Reduce animation, Reduce dynamic blur and
-    /// Low Power Mode, and when the legacy blobs are on.
+    /// has no such layer). Stands down by itself under Reduce animation and Reduce dynamic blur,
+    /// and when the legacy blobs are on; under Low Power Mode only if
+    /// ``driftingBackdropOffInLowPower`` is on.
     public var driftingBackdrop: Bool = true {
         didSet { write(.driftingBackdrop, driftingBackdrop) }
+    }
+
+    /// Stop the moving backdrop (and with it the bass swell) while Low Power Mode is on, to save
+    /// battery. Off by default: the backdrop keeps going. iOS-only.
+    public var driftingBackdropOffInLowPower: Bool = false {
+        didSet { write(.driftingBackdropOffInLowPower, driftingBackdropOffInLowPower) }
     }
 
     /// Restores the expanded player to the surface the listener left open.
@@ -988,6 +995,7 @@ public final class AppSettings {
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         driftingBackdrop = readBool(.driftingBackdrop, default: true)
+        driftingBackdropOffInLowPower = readBool(.driftingBackdropOffInLowPower, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
