@@ -200,10 +200,11 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (0, 0, 0, 0) }, side: side), 1, "see-through: nothing to measure")
     }
 
-    func testADarkCoversCopyIsLitAndABrightOneIsNot() {
-        XCTAssertEqual(ArtworkBassPulse.brightness(gain: 1), -0.12, accuracy: 1e-9)
-        XCTAssertEqual(ArtworkBassPulse.brightness(gain: ArtworkBassRegion.maximumGain), 0.08, accuracy: 1e-9)
-        XCTAssertGreaterThan(ArtworkBassPulse.brightness(gain: 1.6), ArtworkBassPulse.brightness(gain: 1.2))
+    func testOnlyADarkCoverGrowsTheWholeBackdrop() {
+        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: 1), 0, "a bright cover: only its region swells")
+        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: ArtworkBassRegion.maximumGain), ArtworkBassPulse.darkCoverGrowth, accuracy: 1e-9)
+        XCTAssertGreaterThan(ArtworkBassPulse.baseGrowth(gain: 1.6), ArtworkBassPulse.baseGrowth(gain: 1.2))
+        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: 5), ArtworkBassPulse.darkCoverGrowth, accuracy: 1e-9, "never past the cap")
     }
 
     func testOnlyAFreshNewBeatIsDrawn() {
