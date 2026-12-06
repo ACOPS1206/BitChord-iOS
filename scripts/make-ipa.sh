@@ -3,7 +3,9 @@
 # two extensions, ad-hoc signed with their entitlements so the sideloader re-signs them with the
 # tester's own Apple ID and remaps the shared app group. No Apple Developer account is needed here.
 #   scripts/make-ipa.sh            → build/BitChord-<version>-<build>.ipa
-# JOBS=n caps parallel compile jobs (default 3), as in the other scripts.
+# JOBS=n caps parallel compile jobs (default 3), as in the other scripts. Extra arguments go to
+# xcodebuild (CI passes -skipPackagePluginValidation -skipMacroValidation, which nobody can answer
+# a prompt for there).
 set -euo pipefail
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 cd "$(dirname "$0")/.."
@@ -11,7 +13,7 @@ cd "$(dirname "$0")/.."
 DERIVED=.derived-release
 xcodebuild build -workspace BitChord.xcworkspace -scheme BitChord -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$DERIVED" -jobs "${JOBS:-3}" -quiet \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" "$@"
 
 APP="$DERIVED/Build/Products/Release-iphoneos/BitChord.app"
 [ -d "$APP" ] || { echo "no app at $APP" >&2; exit 1; }

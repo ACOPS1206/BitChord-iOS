@@ -1,0 +1,78 @@
+# Builds an unsigned test IPA (scripts/make-ipa.sh) for sideloading with AltStore, SideStore or
+# Sideloadly, which sign it with the tester's own Apple ID.
+#
+# The IPA goes two places: an artifact on the run (needs a GitHub login to download), and a rolling
+# pre-release tagged `test-ipa` whose asset keeps one name, BitChord-test.ipa, so the README can link
+# straight to it. Each run replaces that pre-release; the notes say which commit it was built from.
+name: Test IPA
+
+on:
+  push:
+    branches: [claude/all-changes]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to move the test-ipa tag and its release
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same Xcode as tests.yml.
+  DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+
+jobs:
+  ipa:
+    name: Build unsigned IPA
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show tools
+        run: |
+          xcodebuild -version
+          sysctl -n hw.ncpu
+
+      - name: Cache Swift package checkouts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('BitChordKit/Package.resolved', 'BitChord.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      # Builds Release for a device with signing off, ad-hoc signs the app and its two extensions
+      # with their entitlements, zips Payload/ and checks the result (scripts/verify-ipa.sh).
+      - name: Build the IPA
+        env:
+          JOBS: "3"
+        run: |
+          scripts/make-ipa.sh -skipPackagePluginValidation -skipMacroValidation \
+            -clonedSourcePackagesDirPath .spm COMPILER_INDEX_STORE_ENABLE=NO
+          IPA=$(ls build/BitChord-*.ipa | head -1)
+          cp "$IPA" build/BitChord-test.ipa
+          echo "BUILT=$IPA" >> "$GITHUB_ENV"
+
+      - name: Upload the IPA artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: BitChord-test-ipa
+          path: build/BitChord-test.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the test-ipa pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(git rev-parse --short HEAD)
+          {
+            echo "Unsigned test build of \`${GITHUB_REF_NAME}\` at \`${SHORT}\` (${BUILT#build/})."
+            echo
+            echo "Not for the App Store: sideload it with AltStore, SideStore or Sideloadly, which sign it with your own Apple ID."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release delete test-ipa --cleanup-tag --yes 2>/dev/null || true
+          gh release create test-ipa build/BitChord-test.ipa \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "BitChord test IPA" --notes-file "$RUNNER_TEMP/notes.md"
