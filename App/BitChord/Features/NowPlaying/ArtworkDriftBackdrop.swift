@@ -89,7 +89,7 @@ struct ArtworkDriftBackdrop: View {
         guard tile != nil else { return "bass: no cover" }
         guard let region else { return "bass: no region (cover is flat)" }
         guard playing else { return "bass: paused" }
-        return "bass: \(beatsHeard) beats, last \(Int(ArtworkBassPulse.strength(of: beat) * 255))\(region.weight < 1 ? " (dark part)" : "")"
+        return "bass: \(beatsHeard) beats, last \(Int(ArtworkBassPulse.strength(of: beat) * 255))\(region.weight < 1 ? " (dark/light)" : "")"
     }
     #endif
 
@@ -187,8 +187,8 @@ private struct ArtworkDrift: View {
                 }
                 .frame(width: small.width, height: small.height)
                 .blur(radius: Self.blurRadius / Self.reduction)
-                .saturation(1.25)
-                .brightness(-0.04)
+                .saturation(1.4)
+                .brightness(0.12)
                 .scaleEffect(Self.reduction, anchor: .topLeading)
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .clipped()
