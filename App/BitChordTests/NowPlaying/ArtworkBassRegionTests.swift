@@ -51,11 +51,11 @@ final class ArtworkBassRegionTests: XCTestCase {
     }
 
     func testTheRunnerUpNeedsAFairShareOfTheWidestAreas() {
-        // 300 red, 60 blue (0.2 of red): enough.
-        let enough = pixels { _, y in y < 15 ? (200, 30, 30, 255) : y < 18 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
+        // 300 red, 40 blue (0.133 of red): enough.
+        let enough = pixels { _, y in y < 15 ? (200, 30, 30, 255) : y < 17 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
         XCTAssertEqual(region(enough).count, 300)
-        // 300 red, 40 blue (0.133 of red): not.
-        let short = pixels { x, y in y < 15 ? (200, 30, 30, 255) : y < 17 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
+        // 300 red, 20 blue (0.067 of red): not.
+        let short = pixels { x, y in y < 15 ? (200, 30, 30, 255) : y < 16 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: short, side: side))
     }
 
