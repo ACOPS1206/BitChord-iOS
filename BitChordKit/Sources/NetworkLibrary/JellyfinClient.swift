@@ -250,6 +250,35 @@ public struct JellyfinClient: Sendable {
         return (data, response)
     }
 
+    /// What a download needs to fetch the original file of `itemId` itself: its address, the
+    /// `Authorization` header carrying the sign-in (the token stays out of the URL, so a log or a
+    /// saved queue never holds one in an address), and the length and type the server reports.
+    public func downloadStream(itemId: String, credentials: JellyfinCredentials) async throws -> ResolvedStream {
+        let url = try streamUrl(itemId, credentials)
+        let info = try await audioContentInfo(itemId: itemId, credentials: credentials)
+        let session = try await sessions.session(for: credentials) { try await signIn(credentials) }
+        let codec = Self.codec(forExtension: info.fileExtension)
+        return ResolvedStream(
+            url: url,
+            origin: .networkShare,
+            mimeType: info.mimeType,
+            format: StreamFormat(codec: codec),
+            headers: ["Authorization": authorization(token: session.accessToken)],
+            contentLength: info.contentLength
+        )
+    }
+
+    /// The codec a download is filed under for a file `fileExtension` long (see
+    /// `DownloadStore.storable`), where the extension says it; nil leaves the bytes to be sniffed.
+    static func codec(forExtension fileExtension: String) -> String? {
+        switch fileExtension {
+        case "flac": return "flac"
+        case "wav": return "wav"
+        case "m4a": return "m4a"
+        default: return nil
+        }
+    }
+
     private func streamUrl(_ itemId: String, _ credentials: JellyfinCredentials) throws -> URL {
         guard let url = URL(string: JellyfinConfig.streamUrl(root: credentials.rootUrl, itemId: itemId)) else {
             throw JellyfinError("Bad server URL")
