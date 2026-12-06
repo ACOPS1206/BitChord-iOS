@@ -12,6 +12,14 @@ struct OfflineSavesScreen: View {
     @State private var kept: [AutoKeepLedger.Kept] = []
     @State private var keptBytes: Int64 = 0
     @State private var confirming: Confirmation?
+    @State private var zip: ZipState = .idle
+
+    private enum ZipState: Equatable {
+        case idle
+        case preparing
+        case ready(ZipExporter.Archive)
+        case failed(String)
+    }
 
     private enum Confirmation: Identifiable {
         case deleteKept
@@ -36,6 +44,16 @@ struct OfflineSavesScreen: View {
                 storageRow(DownloadsText.offlineBackup, count: nil, bytes: nil) { model.router.open(.offlineBackup) }
                 if let free = usage?.availableBytes {
                     LabeledContent(OfflineText.tr("free_space"), value: DownloadStorageUsage.formatted(free))
+                }
+            }
+
+            if (usage?.downloadedCount ?? 0) > 0 {
+                Section {
+                    zipRow
+                } header: {
+                    Text(OfflineText.tr("zip_section"))
+                } footer: {
+                    Text(OfflineText.tr("zip_footer"))
                 }
             }
 
@@ -84,6 +102,7 @@ struct OfflineSavesScreen: View {
         .navigationTitle(OfflineText.title)
         .navigationBarTitleDisplayMode(.inline)
         .task { reload() }
+        .onDisappear { if case .ready = zip { ZipExporter.clearOldArchives() } }
         .confirmationDialog(confirmationTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                             titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {
@@ -118,6 +137,33 @@ struct OfflineSavesScreen: View {
         }
     }
 
+    @ViewBuilder
+    private var zipRow: some View {
+        switch zip {
+        case .idle:
+            Button(OfflineText.tr("zip_prepare")) { prepareZip() }
+                .accessibilityIdentifier("offlineSaves.zipPrepare")
+        case .preparing:
+            HStack {
+                Text(OfflineText.tr("zip_preparing"))
+                Spacer()
+                ProgressView()
+            }
+        case .ready(let archive):
+            ShareLink(item: archive.url) {
+                Label(OfflineText.format("zip_share", archive.songCount, DownloadStorageUsage.formatted(archive.bytes)), systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("offlineSaves.zipShare")
+            Button(OfflineText.tr("zip_discard"), role: .destructive) {
+                ZipExporter.clearOldArchives()
+                zip = .idle
+            }
+        case .failed(let message):
+            Text(message).foregroundStyle(.secondary)
+            Button(OfflineText.tr("zip_prepare")) { prepareZip() }
+        }
+    }
+
     private var confirmationTitle: String {
         switch confirming {
         case .deleteKept: return OfflineText.tr("delete_all_kept")
@@ -126,6 +172,20 @@ struct OfflineSavesScreen: View {
     }
 
     // MARK: Work
+
+    private func prepareZip() {
+        zip = .preparing
+        let entries = ZipExporter.entries(from: model.downloadLibrary)
+        Task {
+            do {
+                zip = .ready(try await ZipExporter.makeArchive(entries))
+            } catch ZipExporter.Failure.nothingToShare {
+                zip = .failed(OfflineText.tr("zip_nothing"))
+            } catch {
+                zip = .failed(OfflineText.format("zip_failed", error.localizedDescription))
+            }
+        }
+    }
 
     private func reload() {
         usage = model.downloadLibrary.storageUsage()

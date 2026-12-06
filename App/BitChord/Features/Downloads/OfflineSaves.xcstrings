@@ -210,6 +210,94 @@
           }
         }
       }
+    },
+    "zip_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        }
+      }
+    },
+    "zip_prepare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a ZIP of my downloads"
+          }
+        }
+      }
+    },
+    "zip_preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making the ZIP…"
+          }
+        }
+      }
+    },
+    "zip_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share ZIP · %1$d songs · %2$@"
+          }
+        }
+      }
+    },
+    "zip_discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard ZIP"
+          }
+        }
+      }
+    },
+    "zip_nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No downloaded files to share."
+          }
+        }
+      }
+    },
+    "zip_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make the ZIP: %1$@"
+          }
+        }
+      }
+    },
+    "zip_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Packs the songs downloaded here into one ZIP, albums and playlists in folders of their own, then opens the share sheet (AirDrop, Files, a computer). Needs about as much free space as the downloads take while it is made."
+          }
+        }
+      }
     }
   }
 }
