@@ -1,7 +1,6 @@
 import BitChordCore
 import Downloads
 import Foundation
-import Lyrics
 import NetworkLibrary
 
 // The app's active music source: YouTube Music, the listener's Jellyfin server, or a music folder
@@ -60,22 +59,6 @@ extension AppModel {
     var catalogKey: String {
         if isLocalActive { return sourceListenerKey ?? "local" }
         return isJellyfinActive ? (sourceListenerKey ?? "jellyfin") : "youtube"
-    }
-}
-
-extension AppModel {
-    /// What Download does for the local source's tracks: nothing is copied (the music is the original
-    /// file, or unpacks from its archive when played), but the lyrics are looked up now and kept on
-    /// this device, so they are there without a connection. Returns how many songs got lyrics.
-    func saveLyrics(of songs: [Song]) async -> Int {
-        let preferences = LyricsPreferences(settings: settings)
-        var saved = 0
-        for song in songs {
-            let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist,
-                                    album: song.albumName, durationMs: song.durationMillis)
-            if await lyrics.lyrics(for: track, preferences: preferences, onEvent: { _ in }) != nil { saved += 1 }
-        }
-        return saved
     }
 }
 
