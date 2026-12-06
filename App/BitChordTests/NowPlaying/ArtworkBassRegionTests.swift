@@ -112,6 +112,18 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(none, CGPoint(x: 0.5, y: 0.5), "nothing to swell about: the middle")
     }
 
+    func testOnlyTheLongestStretchOfTheColourIsKept() {
+        var keys = [Int](repeating: -1, count: side * side)
+        for y in 0..<5 { for x in 0..<5 { keys[y * side + x] = 3 } }          // a 25-pixel square
+        for x in 4..<16 { keys[12 * side + x] = 3 }                           // a 12-pixel streak
+        let kept = ArtworkBassRegion.dominantPart(keys: keys, matching: 3, side: side)
+        XCTAssertEqual(kept.filter { $0 == 3 }.count, 12, "the streak, not the bigger square")
+        XCTAssertEqual(kept[12 * side + 10], 3)
+        XCTAssertEqual(kept[0], -1)
+        XCTAssertEqual(ArtworkBassRegion.stretch(of: [0, 1, 2, 3, 4, 5, 6, 7], side: side), 4)
+        XCTAssertEqual(ArtworkBassRegion.stretch(of: [0, 1, side, side + 1], side: side), 1, accuracy: 0.01)
+    }
+
     func testMasksGrowFromTheRegionOutward() {
         let image = pixels { x, _ in x < 10 ? (200, 0, 0, 255) : (0, 0, 200, 255) }
         let analysis = region(image)
