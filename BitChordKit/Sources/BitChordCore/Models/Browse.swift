@@ -64,6 +64,17 @@ public enum JellyfinBrowseID {
     public static func playlist(_ itemId: String) -> String { playlistPrefix + itemId }
     public static func genre(_ itemId: String) -> String { genrePrefix + itemId }
 
+    /// The listener's hearted songs, opened as a playlist page of their own (Download all, Shuffle
+    /// and the rest, like any playlist). Not a server item: ``JellyfinMusicLibrary/songPage`` answers
+    /// it from the favourites query.
+    public static let favoritesItemId = "favorites"
+    public static let favorites = playlist(favoritesItemId)
+
+    /// Whether `browseId` is the favourites page.
+    public static func isFavorites(_ browseId: String) -> Bool {
+        itemId(of: browseId) == favoritesItemId && kind(of: browseId) == .playlist
+    }
+
     private static func stripped(_ browseId: String) -> String {
         browseId.hasPrefix("VLjellyfin:") ? String(browseId.dropFirst(2)) : browseId
     }

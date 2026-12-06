@@ -197,10 +197,28 @@ final class JellyfinMusicLibraryTests: XCTestCase {
         let page = try await makeLibrary().library()
         XCTAssertEqual(page.likedSongs.map(\.videoId), ["jellyfin:t1"])
         XCTAssertEqual(page.shelves.map(\.title), ["Playlists", "Albums", "Artists"], "the listener's own playlists lead, as on the YouTube feed")
-        XCTAssertEqual(page.shelves[0].items.first?.browseId, "VLjellyfin:playlist:p1")
+        XCTAssertEqual(page.shelves[0].items.first?.browseId, "VLjellyfin:playlist:favorites", "the hearted songs lead the playlists, as a page of their own")
+        XCTAssertEqual(page.shelves[0].items.dropFirst().first?.browseId, "VLjellyfin:playlist:p1")
         XCTAssertEqual(page.shelves[0].moreBrowseId, JellyfinMusicLibrary.ShelfID.playlists)
         XCTAssertEqual(page.shelves[2].items.first?.browseId, "jellyfin:artist:ar1")
         XCTAssertEqual(page.shelves[1].moreBrowseId, JellyfinMusicLibrary.ShelfID.albums)
+    }
+
+    func testTheFavoritesPageIsAPlaylistOfTheHeartedSongs() async throws {
+        onItems { request in
+            if queryValue(request, "Filters") == "IsFavorite", queryValue(request, "IncludeItemTypes") == "Audio" {
+                return list([track("t1", "One More Time", favorite: true), track("t2", "Aerodynamic", favorite: true)])
+            }
+            return list([])
+        }
+        XCTAssertTrue(JellyfinBrowseID.isFavorites("VLjellyfin:playlist:favorites"))
+        XCTAssertFalse(JellyfinBrowseID.isFavorites("VLjellyfin:playlist:p1"))
+        let page = try await makeLibrary().songPage(browseId: "VLjellyfin:playlist:favorites")
+        XCTAssertEqual(page.songs.map(\.videoId), ["jellyfin:t1", "jellyfin:t2"])
+        XCTAssertEqual(page.title, "Favorite songs")
+        XCTAssertEqual(page.owned, false, "not a playlist to rename, delete or add to")
+        let all = try await makeLibrary().allSongs(browseId: "VLjellyfin:playlist:favorites")
+        XCTAssertEqual(all.count, 2, "Download all reads the same list")
     }
 
     func testPlaylistsAreListedWithTheirSizeAndOpenUnderAVLId() async throws {
