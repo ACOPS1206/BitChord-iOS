@@ -115,6 +115,7 @@ struct SongActionsSheet: View {
         }
 
         SongDownloadRow(song: song, isOffline: isOffline, accent: palette.accentColor)
+        if !isOffline { SongLyricsOfflineRow(song: song, accent: palette.accentColor) }
         SheetActionRow(symbol: AppSymbol.radio, label: L10n.startRadio, accent: palette.accentColor, identifier: "songActions.radio") {
             close()
             Task { await player.startRadio(from: song) }

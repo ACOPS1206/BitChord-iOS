@@ -95,6 +95,15 @@ struct LocalMusicView: View {
         // that asks the page first while there is something to undo.
         .navigationBarBackButtonHidden(state.isSelecting || state.inDrillDown)
         .toolbar {
+            if state.isDownloads && !state.isSelecting && !state.inDrillDown {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { router.open(.offlineSaves) } label: {
+                        Image(systemName: "externaldrive.badge.icloud")
+                    }
+                    .accessibilityLabel(OfflineText.title)
+                    .accessibilityIdentifier("downloads.offlineSaves")
+                }
+            }
             if state.isSelecting || state.inDrillDown {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

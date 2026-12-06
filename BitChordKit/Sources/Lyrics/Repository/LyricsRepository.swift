@@ -174,6 +174,7 @@ public final class LyricsRepository: Sendable {
     }
 
     public func unpinLyrics(_ videoId: String) { store?.unpin(videoId) }
+    public func unpinAllLyrics() { store?.unpinAll() }
     public func isLyricsPinned(_ videoId: String) -> Bool { store?.isPinned(videoId) ?? false }
     /// The lyrics kept for offline, newest first.
     public func pinnedLyrics() -> [LyricsDiskStore.PinnedLyrics] { store?.pinned() ?? [] }
