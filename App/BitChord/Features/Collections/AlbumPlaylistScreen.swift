@@ -142,6 +142,8 @@ struct AlbumPlaylistScreen: View {
     /// same one four times; its sleeve is the first track's cover instead, one picture across the
     /// top as an album's is.
     private func heroArtwork(of page: DetailPage) -> String? {
+        // The lists of hearted songs have a cover of the app's own: a gradient with a red heart.
+        if GeneratedCovers.isFavorites(browseId), let cover = GeneratedCovers.favorites { return cover }
         guard page.type == .playlist else { return page.thumbnailUrl }
         return page.songs.value?.first?.thumbnailUrl ?? page.thumbnailUrl
     }

@@ -95,13 +95,19 @@ struct LibraryScreen: View {
     /// no other way in to them (their Download all, Play, Shuffle and the rest live on that page).
     /// Not drawn for a Jellyfin library, whose likes are its own "Favorite songs" shelf.
     private func withLikedMusic(_ shelf: HomeShelf, page: LibraryPage) -> HomeShelf {
+        var shelf = shelf
+        // The lists of hearted songs show the app's heart cover wherever they are a card.
+        if let cover = GeneratedCovers.favorites {
+            for index in shelf.items.indices where GeneratedCovers.isFavorites(shelf.items[index].browseId ?? "") {
+                shelf.items[index].thumbnailUrl = cover
+            }
+        }
         guard !model.isJellyfinActive else { return shelf }
         let ids: Set<String> = [YTMusicRepository.likedMusicBrowseId, "LM"]
         guard !shelf.items.contains(where: { ids.contains($0.browseId ?? "") }) else { return shelf }
-        var shelf = shelf
         shelf.items.insert(ShelfItem(title: NSLocalizedString("Liked Music", tableName: nil, bundle: LanguageBundle.current, value: "Liked Music", comment: ""),
                                      subtitle: NSLocalizedString("Auto playlist", tableName: nil, bundle: LanguageBundle.current, value: "Auto playlist", comment: ""),
-                                     thumbnailUrl: page.likedSongs.first?.thumbnailUrl, videoId: nil,
+                                     thumbnailUrl: GeneratedCovers.favorites ?? page.likedSongs.first?.thumbnailUrl, videoId: nil,
                                      browseId: YTMusicRepository.likedMusicBrowseId), at: 0)
         return shelf
     }
