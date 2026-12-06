@@ -37,7 +37,6 @@ struct ArtworkDriftBackdrop: View {
     @State private var tile: UIImage?
     @State private var region: ArtworkBassRegion?
     @State private var beat: UInt64 = 0
-    @State private var beatsHeard = 0
 
     var body: some View {
         ZStack {
@@ -47,17 +46,6 @@ struct ArtworkDriftBackdrop: View {
                     .transition(.opacity)
             }
         }
-        #if DEBUG
-        // Debug builds say why the swell is or isn't moving: no region to swell (the cover has
-        // fewer than two colours to tell apart), not playing, or how many beats were heard.
-        .overlay(alignment: .topLeading) {
-            Text(debugLine)
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.top, 52)
-                .padding(.leading, 10)
-        }
-        #endif
         .animation(.easeInOut(duration: 0.6), value: tile.map(ObjectIdentifier.init))
         .task(id: image.map(ObjectIdentifier.init)) {
             let made = await image?.byPreparingThumbnail(ofSize: CGSize(width: 192, height: 192))
@@ -66,7 +54,6 @@ struct ArtworkDriftBackdrop: View {
         }
         .task(id: listens) {
             beat = 0
-            beatsHeard = 0
             guard listens, let bass else { return }
             bass.listen(true)
             defer { bass.listen(false) }
@@ -74,7 +61,6 @@ struct ArtworkDriftBackdrop: View {
                 let event = bass.latest()
                 if ArtworkBassPulse.isNew(event, after: beat, nowMs: BassOnsetDetector.uptimeMilliseconds()) {
                     beat = event
-                    beatsHeard += 1
                 }
                 do { try await Task.sleep(for: ArtworkBassPulse.pollInterval) } catch { return }
             }
@@ -82,16 +68,6 @@ struct ArtworkDriftBackdrop: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-
-    #if DEBUG
-    private var debugLine: String {
-        guard bass != nil else { return "bass: no feed" }
-        guard tile != nil else { return "bass: no cover" }
-        guard let region else { return "bass: no region (cover is flat)" }
-        guard playing else { return "bass: paused" }
-        return "bass: \(beatsHeard) beats, last \(Int(ArtworkBassPulse.strength(of: beat) * 255))\(region.weight < 1 ? " (dark/light)" : "")"
-    }
-    #endif
 
     /// Beats are heard only while there is a cover region to light and the music is playing.
     private var listens: Bool {
