@@ -291,6 +291,10 @@ struct SongDownloadRow: View {
         JellyfinConfig.isJellyfinId(song.videoId) && song.localUri?.hasPrefix("http") == true
     }
 
+    /// A track of the local-files source: it carries a `localUri` (the file on this device), yet saving
+    /// it copies the file into the app and lists it in Downloads, so the row is offered all the same.
+    static func isLocalSourceTrack(_ song: Song) -> Bool { LocalTrack.isLocalID(song.videoId) }
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -324,7 +328,7 @@ struct SongDownloadRow: View {
                                identifier: "songActions.download") {
                     service.deleteDownload(song.videoId)
                 }
-            } else if !isOffline || Self.isOnJellyfinServer(song) {
+            } else if !isOffline || Self.isOnJellyfinServer(song) || Self.isLocalSourceTrack(song) {
                 SheetActionRow(symbol: AppSymbol.download, label: L10n.download, accent: accent, identifier: "songActions.download") {
                     // Stays open: the row it turns into is the progress.
                     store.download(song)
