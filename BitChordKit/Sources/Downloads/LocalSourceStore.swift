@@ -28,6 +28,13 @@ public final class LocalSourceStore {
     public private(set) var scanProgress: LocalFolderScanner.Progress?
     /// Bumped whenever the index changes, so screens that show it reload.
     public private(set) var revision = 0
+    /// How far a lyrics-file pass has got; nil when none is running.
+    public private(set) var lyricsSave: LyricsSaveProgress?
+
+    public struct LyricsSaveProgress: Equatable, Sendable {
+        public var done: Int
+        public var total: Int
+    }
 
     private let directory: URL
     private let cache: LocalArchiveCache
@@ -36,6 +43,8 @@ public final class LocalSourceStore {
     /// inflated end to end to list it, which doesn't belong in a launch).
     private var archive: MusicArchive?
     private var archiveURL: URL?
+    private var rootURL: URL?
+    private var lyricsTask: Task<LocalLyricsWriter.Summary, Error>?
 
     public init(directory: URL) {
         self.directory = directory
@@ -85,6 +94,7 @@ public final class LocalSourceStore {
         close()
         if url.startAccessingSecurityScopedResource() { accessed = url }
         archiveURL = kind == .archive ? url : nil
+        rootURL = url
     }
 
     private func close() {
@@ -92,6 +102,7 @@ public final class LocalSourceStore {
         accessed = nil
         archive = nil
         archiveURL = nil
+        rootURL = nil
     }
 
     private func save(_ config: Config) {
@@ -208,6 +219,84 @@ public final class LocalSourceStore {
 
     /// Whether `videoId` is one of this source's tracks.
     public func contains(videoId: String) -> Bool { library?.track(forID: videoId) != nil }
+
+    // MARK: Lyrics files
+
+    /// Whether lyrics files can be written beside this source's music: for a folder and a plain TAR.
+    public var canSaveLyricsFiles: Bool {
+        guard let config else { return false }
+        return LocalLyricsWriter.supports(kind: config.kind, archiveName: archiveURL?.lastPathComponent)
+    }
+
+    /// Looks up lyrics for the tracks (`ids`, or every track) and writes them beside the music: a
+    /// `.lrc` next to each song of a folder, or `.lrc` entries added to the end of a plain TAR. A song
+    /// that already has an `.lrc` is left alone and not looked up. Writes in batches, so a stopped or
+    /// failed pass keeps what it has done. Throws ``LocalLyricsWriter/Failure`` when the source can't
+    /// be written to.
+    public func saveLyricsFiles(
+        for ids: [String]? = nil,
+        lyrics: @escaping DownloadLyricsProvider
+    ) async throws -> LocalLyricsWriter.Summary {
+        guard lyricsTask == nil, let library, let kind = config?.kind, let root = rootURL else { return .init() }
+        guard canSaveLyricsFiles else { throw LocalLyricsWriter.Failure.unsupportedArchive }
+        let wanted = ids.map(Set.init)
+        let tracks = library.index.tracks.filter { wanted?.contains($0.id) ?? true }
+        let task = Task { () -> LocalLyricsWriter.Summary in
+            var summary = LocalLyricsWriter.Summary()
+            var existing: Set<String> = []
+            if kind == .archive, case .tar(let tar) = try await self.openArchive() {
+                existing = Set(tar.entries.map(\.name))
+            }
+            let todo = tracks.filter { track in
+                let lrc = LocalLyricsWriter.lrcPath(for: track.path)
+                let there = kind == .folder
+                    ? FileManager.default.fileExists(atPath: root.appending(path: lrc).path(percentEncoded: false))
+                    : existing.contains(lrc)
+                if there { summary.alreadyThere += 1 }
+                return !there
+            }
+            self.lyricsSave = LyricsSaveProgress(done: 0, total: todo.count)
+            var batch: [(path: String, lrc: String)] = []
+            func flush() async throws {
+                guard !batch.isEmpty else { return }
+                let files = batch
+                batch = []
+                let written = try await Task.detached(priority: .utility) { () -> Int in
+                    if kind == .folder { return try LocalLyricsWriter.write(files, intoFolder: root) }
+                    return try LocalLyricsWriter.write(files, intoTar: root)
+                }.value
+                summary.saved += written
+                if kind == .archive { self.archive = nil }   // the table of contents has grown
+            }
+            do {
+                for (offset, track) in todo.enumerated() {
+                    try Task.checkCancellation()
+                    if let found = try? await lyrics(library.song(track)), !found.plain.isEmpty {
+                        batch.append((path: track.path, lrc: found.plain))
+                    } else {
+                        summary.noLyrics += 1
+                    }
+                    self.lyricsSave = LyricsSaveProgress(done: offset + 1, total: todo.count)
+                    if batch.count >= 25 { try await flush() }
+                }
+            } catch {
+                // Stopped: what was found so far is still written.
+                try? await flush()
+                throw error
+            }
+            try await flush()
+            return summary
+        }
+        lyricsTask = task
+        defer {
+            lyricsTask = nil
+            lyricsSave = nil
+        }
+        return try await task.value
+    }
+
+    /// Stops a running lyrics-file pass; what was already written stays.
+    public func cancelLyricsSave() { lyricsTask?.cancel() }
 
     // MARK: Storage
 

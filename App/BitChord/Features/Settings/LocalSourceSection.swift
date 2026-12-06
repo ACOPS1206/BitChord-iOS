@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
 struct LocalSourceSection: View {
     let store: LocalSourceStore
     @Environment(AppSettings.self) private var settings
+    @Environment(AppModel.self) private var app
     @State private var choosing = false
-    @State private var failure: String?
+    @State private var message: String?
     @State private var cacheUsage: Int64 = 0
 
     /// What the picker offers: folders, and the archives the source reads.
@@ -31,7 +32,7 @@ struct LocalSourceSection: View {
                 guard case .success(let url) = result else { return }
                 Task { await choose(url) }
             }
-            .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button(LocalSourceText.ok, role: .cancel) {}
             }
             .task(id: store.revision) { cacheUsage = await store.cacheUsage() }
@@ -44,6 +45,7 @@ struct LocalSourceSection: View {
                             enabled: !store.isScanning) {
                     Task { await store.rescan() }
                 }
+                saveLyricsRow
                 SettingsRow(symbol: "internaldrive",
                             title: LocalSourceText.indexSize(Self.bytes(store.indexSize())),
                             subtitle: LocalSourceText.indexSizeSubtitle)
@@ -71,6 +73,34 @@ struct LocalSourceSection: View {
         }
     }
 
+    /// Writes a lyrics file for every song (see ``LocalLyricsWriter``), or stops doing so.
+    @ViewBuilder
+    private var saveLyricsRow: some View {
+        if let progress = store.lyricsSave {
+            SettingsRow(symbol: "stop.circle", title: LocalSourceText.saveLyricsStop,
+                        subtitle: LocalSourceText.saveLyricsProgress(progress.done, of: progress.total)) {
+                store.cancelLyricsSave()
+            }
+        } else {
+            SettingsRow(symbol: "text.quote", title: LocalSourceText.saveLyricsAll, subtitle: saveLyricsSubtitle,
+                        enabled: store.canSaveLyricsFiles && !store.isScanning) {
+                Task {
+                    if let summary = await app.saveLyricsFiles(ids: nil, announce: false) {
+                        message = LocalSourceText.saveLyricsSummary(saved: summary.saved, alreadyThere: summary.alreadyThere,
+                                                                    noLyrics: summary.noLyrics)
+                    } else {
+                        message = LocalSourceText.saveLyricsNotWritable
+                    }
+                }
+            }
+        }
+    }
+
+    private var saveLyricsSubtitle: String {
+        guard store.canSaveLyricsFiles else { return LocalSourceText.saveLyricsUnsupported }
+        return store.config?.kind == .archive ? LocalSourceText.saveLyricsTar : LocalSourceText.saveLyricsFolder
+    }
+
     private var progressText: String {
         guard let progress = store.scanProgress else { return LocalSourceText.reading(0, of: 0) }
         return LocalSourceText.reading(progress.read, of: progress.found)
@@ -90,9 +120,9 @@ struct LocalSourceSection: View {
             settings.localSourceName = store.name
             settings.musicSource = .localFiles
         } catch LocalSourceStore.Failure.nothingFound {
-            failure = LocalSourceText.nothingFound
+            message = LocalSourceText.nothingFound
         } catch {
-            failure = LocalSourceText.unreadable
+            message = LocalSourceText.unreadable
         }
     }
 

@@ -124,7 +124,7 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var currentCanvas = CurrentTrackCanvas(app: self)
 
     /// Lyrics for a download's tags.
-    @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
+    @ObservationIgnored private(set) lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
         let preferences = await MainActor.run { LyricsPreferences(settings: settings) }
         let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName, durationMs: song.durationMillis)
         guard let result = await lyrics.lyrics(for: track, preferences: preferences, onEvent: { _ in }) else { return nil }

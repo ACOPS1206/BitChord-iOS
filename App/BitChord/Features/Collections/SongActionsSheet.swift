@@ -125,6 +125,13 @@ struct SongActionsSheet: View {
         }
 
         SongDownloadRow(song: song, isOffline: isOffline, accent: palette.accentColor)
+        if LocalTrack.isLocalID(song.videoId), model.localSource.canSaveLyricsFiles {
+            SheetActionRow(symbol: "text.quote", label: LocalSourceText.saveLyricsSong, accent: palette.accentColor,
+                           identifier: "songActions.saveLyricsFile") {
+                close()
+                Task { await model.saveLyricsFiles(ids: [song.videoId]) }
+            }
+        }
         SheetActionRow(symbol: AppSymbol.radio, label: L10n.startRadio, accent: palette.accentColor, identifier: "songActions.radio") {
             close()
             Task { await player.startRadio(from: song) }

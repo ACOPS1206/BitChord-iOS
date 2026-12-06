@@ -24,11 +24,16 @@ public struct TarArchive: Sendable {
         case notATar
         case truncated
         case corrupt
+        /// A gzipped TAR can't be added to in place.
+        case cannotAppend
     }
 
     public let url: URL
     public let isGzipped: Bool
     public let entries: [Entry]
+    /// Where the end-of-archive marker starts (or the end of the data, if there is none): the place
+    /// new entries go.
+    let endOffset: UInt64
 
     public init(url: URL) throws {
         self.url = url
@@ -39,7 +44,9 @@ public struct TarArchive: Sendable {
         let gzipped = magic.count == 2 && magic[0] == 0x1F && magic[1] == 0x8B
         isGzipped = gzipped
         var source = try Self.makeSource(gzipped: gzipped, handle: handle)
-        entries = try Self.list(&source)
+        let listed = try Self.list(&source)
+        entries = listed.0
+        endOffset = listed.1
     }
 
     public func entry(named name: String) -> Entry? { entries.first { $0.name == name } }
@@ -51,7 +58,7 @@ public struct TarArchive: Sendable {
 
     // MARK: Listing
 
-    private static func list(_ source: inout TarSource) throws -> [Entry] {
+    private static func list(_ source: inout TarSource) throws -> ([Entry], UInt64) {
         var entries: [Entry] = []
         var position: UInt64 = 0
         var longName: String?
@@ -62,7 +69,7 @@ public struct TarArchive: Sendable {
             if block.count == 0 { break }
             guard block.count == 512 else { throw Failure.truncated }
             position += 512
-            if block.allSatisfy({ $0 == 0 }) { break }   // the end-of-archive marker
+            if block.allSatisfy({ $0 == 0 }) { position -= 512; break }   // the end-of-archive marker
             let h = [UInt8](block)
             guard checksumMatches(h) else { throw sawHeader ? Failure.corrupt : Failure.notATar }
             sawHeader = true
@@ -105,7 +112,7 @@ public struct TarArchive: Sendable {
             position += isDirectory ? 0 : dataPadded
         }
         guard sawHeader else { throw Failure.notATar }
-        return entries
+        return (entries, position)
     }
 
     static func isSafe(_ name: String) -> Bool { ZipArchive.isSafe(name) }
@@ -306,5 +313,88 @@ private final class GzipSource: TarSource {
             if data.isEmpty { throw TarArchive.Failure.truncated }
             remaining -= UInt64(data.count)
         }
+    }
+}
+
+// MARK: - Adding files
+
+extension TarArchive {
+    /// Adds `files` (a name inside the archive and its bytes) to the end of the plain TAR at `url`,
+    /// skipping a name the archive already has, and returns how many were added. Everything is built
+    /// first and written in one go over the old end-of-archive marker, then the marker is written
+    /// again, so the archive holds either the old content or the old content and all the new files
+    /// (barring the device losing power mid-write). Refuses a gzipped TAR. Blocking.
+    @discardableResult
+    public static func append(_ files: [(name: String, data: Data)], to url: URL) throws -> Int {
+        let archive = try TarArchive(url: url)
+        guard !archive.isGzipped else { throw Failure.cannotAppend }
+        let existing = Set(archive.entries.map(\.name))
+        var block = Data()
+        var added = 0
+        var seen = Set<String>()
+        for file in files where !existing.contains(file.name) && isSafe(file.name) && seen.insert(file.name).inserted {
+            block.append(entry(name: file.name, data: file.data))
+            added += 1
+        }
+        guard added > 0 else { return 0 }
+        block.append(Data(count: 1024))
+        let handle = try FileHandle(forUpdating: url)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: archive.endOffset)
+        try handle.write(contentsOf: block)
+        // The old marker (and any blocking padding after it) is past the new end.
+        try handle.truncate(atOffset: archive.endOffset + UInt64(block.count))
+        try handle.synchronize()
+        return added
+    }
+
+    /// One file's header(s) and padded data. A long or non-ASCII name goes in a PAX header, which
+    /// every TAR reader (this one, GNU tar, bsdtar) understands.
+    static func entry(name: String, data: Data, modified: Date = Date()) -> Data {
+        var out = Data()
+        let bytes = Array(name.utf8)
+        let plain = bytes.count <= 100 && bytes.allSatisfy { $0 < 0x80 }
+        let mtime = Int(modified.timeIntervalSince1970)
+        if !plain {
+            var record = " path=\(name)\n"
+            var length = record.utf8.count + 1
+            while "\(length)".utf8.count + record.utf8.count != length { length = "\(length)".utf8.count + record.utf8.count }
+            record = "\(length)" + record
+            let payload = Data(record.utf8)
+            out.append(header(name: "PaxHeader/entry", size: payload.count, mtime: mtime, type: UInt8(ascii: "x")))
+            out.append(payload)
+            out.append(Data(count: (512 - payload.count % 512) % 512))
+        }
+        let shortName = plain ? name : "entry" + ((name as NSString).pathExtension.isEmpty ? "" : "." + (name as NSString).pathExtension.filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+        out.append(header(name: shortName, size: data.count, mtime: mtime, type: UInt8(ascii: "0")))
+        out.append(data)
+        out.append(Data(count: (512 - data.count % 512) % 512))
+        return out
+    }
+
+    private static func header(name: String, size: Int, mtime: Int, type: UInt8) -> Data {
+        var h = [UInt8](repeating: 0, count: 512)
+        func put(_ text: String, at offset: Int, max: Int) {
+            for (index, byte) in text.utf8.prefix(max).enumerated() { h[offset + index] = byte }
+        }
+        func octal(_ value: Int, width: Int) -> String {
+            let digits = String(value, radix: 8)
+            return String(repeating: "0", count: max(width - 1 - digits.count, 0)) + digits
+        }
+        put(name, at: 0, max: 100)
+        put(octal(0o644, width: 8), at: 100, max: 7)
+        put(octal(0, width: 8), at: 108, max: 7)
+        put(octal(0, width: 8), at: 116, max: 7)
+        put(octal(size, width: 12), at: 124, max: 11)
+        put(octal(mtime, width: 12), at: 136, max: 11)
+        for index in 148..<156 { h[index] = 32 }
+        h[156] = type
+        put("ustar", at: 257, max: 5)
+        put("00", at: 263, max: 2)
+        let sum = h.reduce(0) { $0 + Int($1) }
+        put(octal(sum, width: 7), at: 148, max: 6)
+        h[154] = 0
+        h[155] = 32
+        return Data(h)
     }
 }
