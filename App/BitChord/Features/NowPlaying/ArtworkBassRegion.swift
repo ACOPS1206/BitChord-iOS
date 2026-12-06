@@ -5,11 +5,12 @@ import UIKit
 // adapted from LiquidTune (ACOPS1206/LiquidTune, App/ArtworkViews.swift); choosing the region is
 // BitChord's own.
 //
-// The cover is shrunk to 20×20 and its pixels are sorted into twelve hues. Each hue is scored by
-// how well it would show over the dark backdrop: vivid (saturated), neither dim nor washed out, and
-// big enough to read but not so big that it is the backdrop already. The best hue's pixels are the
-// region, and of that only its one long stretch (the connected part that is biggest and most
-// drawn out, so a band beats a blob), which the player swells in its biggest layer alone. A cover with no colour in it (black and white) uses its lightest part instead.
+// The cover is shrunk to 20×20 and its coloured pixels (saturated and bright enough to tell a hue)
+// are sorted into twelve hues. The hue with the widest area wins, provided there are at least two
+// hues and the runner-up has a fair share of the widest one's area; a cover of one colour, or of
+// none, swells nothing. Of the winner only its one long stretch is kept (the connected part that is
+// biggest and most drawn out, so a band beats a blob), which the player swells in its biggest layer
+// alone.
 //
 // The beat paints no colour of its own: the player draws the cover's own pixels again, over the
 // backdrop that already shows them, enlarged about the region's centre, so a colour that is already
@@ -21,15 +22,10 @@ import UIKit
 struct ArtworkBassRegion {
     /// Where the region is in the cover, as fractions of its width and height.
     let centroid: CGPoint
-    /// How much of the swell to draw (0…1). A cover with no colour swells its lightest part, which
-    /// enlarged is a grey cloud on one side rather than a colour growing, so it gets a fraction.
-    let strength: CGFloat
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
 
     static let side = 20
-    /// The share of the swell a cover with no colour gets.
-    static let neutralStrength: CGFloat = 0.35
     /// How far past the region's own pixels (in 20×20 pixels) each stage reaches.
     static let radii: [Double] = [0, 0.425, 0.85, 1.275, 1.7]
     /// Hues of fewer pixels than this are noise at the cover's edge, not regions.
@@ -44,7 +40,7 @@ struct ArtworkBassRegion {
         let distances = distances(keys: keys, matching: analysis.key, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        return ArtworkBassRegion(centroid: centroid(keys: keys, matching: analysis.key, side: side), strength: analysis.key == lightKey ? neutralStrength : 1, masks: masks)
+        return ArtworkBassRegion(centroid: centroid(keys: keys, matching: analysis.key, side: side), masks: masks)
     }
 
     // MARK: Pixels
@@ -59,9 +55,6 @@ struct ArtworkBassRegion {
         var green: Int
         var blue: Int
     }
-
-    /// The group of the lightest part of a cover with no colour.
-    static let lightKey = 100
 
     /// Premultiplied RGBA of `image` drawn into a `side`×`side` square.
     private static func rgba(of image: UIImage, side: Int) -> [UInt8]? {
@@ -102,20 +95,8 @@ struct ArtworkBassRegion {
     /// enough to be seen.
     static let minimumSaturation = 0.25
     static let minimumBrightness = 0.22
-    /// Past this share of the cover a hue is the backdrop itself and glows to no effect.
-    static let crowdedShare = 0.45
-    /// Up to this share, more of a hue is better.
-    static let readableShare = 0.2
-
-    /// How well a hue of the given pixel `share`, mean `saturation` and mean `brightness` would
-    /// glow. Zero for one with no saturation.
-    static func score(share: Double, saturation: Double, brightness: Double) -> Double {
-        let presence = min(share, readableShare) / readableShare
-        // A cover of one hue still glows, just less than one with something to set it off.
-        let roominess = max(0.15, 1 - max(0, share - crowdedShare) / (1 - crowdedShare))
-        let visibility = 0.5 + 0.5 * min(brightness / 0.6, 1)
-        return presence.squareRoot() * saturation * visibility * roominess
-    }
+    /// The runner-up colour must be at least this share of the widest one's area.
+    static let minimumBalance = 0.15
 
     /// Sorts the pixels into twelve hues and picks the region (see the header). Nil when there is
     /// nothing to look at.
@@ -124,7 +105,6 @@ struct ArtworkBassRegion {
         struct Hue { var count = 0, red = 0, green = 0, blue = 0, saturation = 0.0, brightness = 0.0 }
         var hues = [Hue](repeating: Hue(), count: 12)
         var groups = [Int](repeating: -1, count: side * side)
-        var colours: [(red: Int, green: Int, blue: Int, brightness: Double)?] = Array(repeating: nil, count: side * side)
         var opaque = 0
         for pixel in 0..<(side * side) {
             let offset = pixel * 4
@@ -135,7 +115,6 @@ struct ArtworkBassRegion {
             let green = min(255, Int(pixels[offset + 1]) * 255 / alpha)
             let blue = min(255, Int(pixels[offset + 2]) * 255 / alpha)
             let value = hsb(red: red, green: green, blue: blue)
-            colours[pixel] = (red, green, blue, value.brightness)
             guard value.saturation >= minimumSaturation, value.brightness >= minimumBrightness else { continue }
             // Centred on zero, so the reds either side of the wrap are one hue.
             let sector = Int(value.hue * 12 + 0.5) % 12
@@ -149,33 +128,16 @@ struct ArtworkBassRegion {
         }
         guard opaque > 0 else { return nil }
 
-        var best: (sector: Int, score: Double)?
-        for (sector, hue) in hues.enumerated() where hue.count >= minimumPixels {
-            let count = Double(hue.count)
-            let value = score(share: count / Double(opaque), saturation: hue.saturation / count,
-                              brightness: hue.brightness / count)
-            if value > (best?.score ?? 0) { best = (sector, value) }
-        }
-        if let best {
-            let hue = hues[best.sector]
-            let keys = groups.map { $0 == best.sector ? best.sector : -1 }
-            return Analysis(keys: keys, key: best.sector, count: hue.count, red: hue.red, green: hue.green, blue: hue.blue)
-        }
-
-        // No colour to speak of: the lightest of the pixels that are not a hue's (a few stray
-        // coloured ones do not count), anything within a fifth of the peak.
-        let neutral = colours.indices.compactMap { groups[$0] == -1 ? colours[$0]?.brightness : nil }
-        guard let peak = neutral.max(), peak > 0 else { return nil }
-        var region = Analysis(keys: [Int](repeating: -1, count: side * side), key: lightKey, count: 0, red: 0, green: 0, blue: 0)
-        for pixel in colours.indices {
-            guard groups[pixel] == -1, let colour = colours[pixel], colour.brightness >= peak * 0.8 else { continue }
-            region.keys[pixel] = lightKey
-            region.count += 1
-            region.red += colour.red
-            region.green += colour.green
-            region.blue += colour.blue
-        }
-        return region
+        // The widest colour wins, but only where there are two or more to tell apart and neither
+        // swallows the other: a runner-up with under `minimumBalance` of the widest one's area means
+        // the cover is all one colour, and swelling it would show nothing.
+        let ranked = hues.enumerated().filter { $0.element.count >= minimumPixels }.sorted { $0.element.count > $1.element.count }
+        guard ranked.count >= 2,
+              Double(ranked[1].element.count) >= minimumBalance * Double(ranked[0].element.count) else { return nil }
+        let widest = ranked[0]
+        let keys = groups.map { $0 == widest.offset ? widest.offset : -1 }
+        return Analysis(keys: keys, key: widest.offset, count: widest.element.count,
+                        red: widest.element.red, green: widest.element.green, blue: widest.element.blue)
     }
 
     /// Where the region sits in the cover, as fractions (0…1) of its width and height: the mean of

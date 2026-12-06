@@ -23,7 +23,7 @@ final class ArtworkBassRegionTests: XCTestCase {
         try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: pixels, side: side))
     }
 
-    func testAVividPatchBeatsADullBackgroundAndASmallerHue() {
+    func testTheWidestColourWins() {
         // Grey ground, a 60-pixel orange patch and a 20-pixel teal one.
         let image = pixels { x, y in
             if y < 3 && x < 20 { return (230, 120, 20, 255) }
@@ -36,44 +36,42 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(analysis.red, 60 * 230)
     }
 
-    func testAHueThatIsMostOfTheCoverYieldsToOneThatCanGlow() {
+    func testTheWidestColourWinsEvenWhenItIsMostOfTheCover() {
         let image = pixels { _, y in y < 16 ? (200, 30, 30, 255) : (30, 30, 220, 255) }
-        let analysis = region(image)
-        XCTAssertEqual(analysis.count, 80, "the blue strip, not the red that is the backdrop already")
-        XCTAssertEqual(analysis.blue, 80 * 220)
+        XCTAssertEqual(region(image).count, 320, "the red that fills the cover, as there is a blue to set it off")
+    }
+
+    func testOneColourAloneIsNothingToSwell() {
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (200, 30, 30, 255) }, side: side))
+        // Grey with a second hue too small to count (three pixels) and one that is only a sliver of the widest.
+        let sliver = pixels { x, y in y == 0 && x < 3 ? (255, 0, 0, 255) : (80, 80, 80, 255) }
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: sliver, side: side), "no colour to speak of")
+        let lopsided = pixels { x, y in y < 19 ? (200, 30, 30, 255) : x < 4 ? (30, 30, 220, 255) : (200, 30, 30, 255) }
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: lopsided, side: side), "4 blue pixels against 396 red: the balance is gone")
+    }
+
+    func testTheRunnerUpNeedsAFairShareOfTheWidestAreas() {
+        // 300 red, 60 blue (0.2 of red): enough.
+        let enough = pixels { _, y in y < 15 ? (200, 30, 30, 255) : y < 18 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
+        XCTAssertEqual(region(enough).count, 300)
+        // 300 red, 40 blue (0.133 of red): not.
+        let short = pixels { x, y in y < 15 ? (200, 30, 30, 255) : y < 17 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: short, side: side))
     }
 
     func testRedsEitherSideOfTheWrapAreOneHue() {
-        let image = pixels { x, _ in x < 5 ? (255, 10, 0, 255) : x < 10 ? (255, 0, 10, 255) : (60, 60, 60, 255) }
+        let image = pixels { x, _ in x < 5 ? (255, 10, 0, 255) : x < 10 ? (255, 0, 10, 255) : x < 15 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
         XCTAssertEqual(region(image).count, 200)
-    }
-
-    func testACoverWithNoColourGlowsWhereItIsLightest() {
-        let image = pixels { x, _ in x < 10 ? (30, 30, 30, 255) : (200, 200, 200, 255) }
-        let analysis = region(image)
-        XCTAssertEqual(analysis.key, ArtworkBassRegion.lightKey)
-        XCTAssertEqual(analysis.count, 200)
-        XCTAssertEqual(analysis.keys[0], -1)
-        XCTAssertEqual(analysis.keys[19], ArtworkBassRegion.lightKey)
-    }
-
-    func testAHueOfFewerThanFourPixelsIsNoise() {
-        // Grey with three vivid red pixels: they are not a region, and not the lightest grey either.
-        let image = pixels { x, y in y == 0 && x < 3 ? (255, 0, 0, 255) : (80, 80, 80, 255) }
-        let analysis = region(image)
-        XCTAssertEqual(analysis.key, ArtworkBassRegion.lightKey)
-        XCTAssertEqual(analysis.count, side * side - 3)
-        XCTAssertEqual(analysis.keys[0], -1)
     }
 
     func testSeeThroughPixelsAreIgnoredAndNothingToGroupIsNil() {
         let clear = pixels { _, _ in (0, 0, 0, 0) }
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: clear, side: side))
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: [0, 0, 0, 255], side: side), "too few bytes for the square")
-        let half = pixels { x, _ in x < 10 ? (0, 0, 0, 0) : (200, 40, 40, 255) }
+        let half = pixels { x, y in x < 4 ? (0, 0, 0, 0) : y < 10 ? (200, 40, 40, 255) : (40, 40, 200, 255) }
         let analysis = region(half)
         XCTAssertEqual(analysis.keys[0], -1)
-        XCTAssertEqual(analysis.count, 200)
+        XCTAssertEqual(analysis.count, 160)
     }
 
     func testAllBlackIsNothingToLight() {
@@ -89,18 +87,6 @@ final class ArtworkBassRegionTests: XCTestCase {
         let grey = ArtworkBassRegion.hsb(red: 128, green: 128, blue: 128)
         XCTAssertEqual(grey.saturation, 0)
         XCTAssertEqual(grey.brightness, 128.0 / 255, accuracy: 1e-9)
-    }
-
-    func testScoreLikesVividReadableRoomyAndBright() {
-        let base = ArtworkBassRegion.score(share: 0.2, saturation: 0.9, brightness: 0.9)
-        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.02, saturation: 0.9, brightness: 0.9), "too little to read")
-        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.9, saturation: 0.9, brightness: 0.9), "already the backdrop")
-        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.2, saturation: 0.3, brightness: 0.9), "washed out")
-        XCTAssertGreaterThan(base, ArtworkBassRegion.score(share: 0.2, saturation: 0.9, brightness: 0.25), "dim")
-        XCTAssertEqual(ArtworkBassRegion.score(share: 0.2, saturation: 0, brightness: 0.9), 0)
-        let whole = ArtworkBassRegion.score(share: 1, saturation: 0.9, brightness: 0.9)
-        XCTAssertGreaterThan(whole, 0, "a cover of one hue still glows")
-        XCTAssertLessThan(whole, base)
     }
 
     func testTheCentroidIsWhereTheRegionSitsAsFractionsOfTheCover() {
@@ -150,9 +136,9 @@ final class ArtworkBassRegionTests: XCTestCase {
         }())
         let cover = renderer.image { context in
             UIColor(red: 200 / 255, green: 0, blue: 0, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 20, height: 40))
+            context.fill(CGRect(x: 0, y: 0, width: 24, height: 40))
             UIColor(red: 0, green: 0, blue: 200 / 255, alpha: 1).setFill()
-            context.fill(CGRect(x: 20, y: 0, width: 20, height: 40))
+            context.fill(CGRect(x: 24, y: 0, width: 16, height: 40))
         }
         let region = try XCTUnwrap(ArtworkBassRegion.make(from: cover))
         XCTAssertEqual(region.masks.count, ArtworkBassRegion.radii.count)
@@ -160,7 +146,7 @@ final class ArtworkBassRegionTests: XCTestCase {
             XCTAssertEqual(mask.cgImage?.width, side)
             XCTAssertEqual(mask.cgImage?.height, side)
         }
-        XCTAssertEqual(region.centroid.x, 0.25, accuracy: 0.03, "the red half, on the left")
+        XCTAssertEqual(region.centroid.x, 0.3, accuracy: 0.03, "the wider, red part, on the left")
         XCTAssertEqual(region.centroid.y, 0.5, accuracy: 0.03)
     }
 
