@@ -10,12 +10,6 @@
             "state": "translated",
             "value": "Offline storage"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오프라인 저장소"
-          }
         }
       }
     },
@@ -26,12 +20,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline mode"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오프라인 모드"
           }
         }
       }
@@ -44,12 +32,6 @@
             "state": "translated",
             "value": "Plays only what is already on this device and asks no server for lyrics, even when a connection is there."
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "연결이 있어도 이 기기에 있는 곡만 재생하고, 가사도 서버에 묻지 않습니다."
-          }
         }
       }
     },
@@ -60,12 +42,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this device"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기에 저장된 항목"
           }
         }
       }
@@ -78,12 +54,6 @@
             "state": "translated",
             "value": "Downloads"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다운로드"
-          }
         }
       }
     },
@@ -94,12 +64,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kept automatically"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자동 보관"
           }
         }
       }
@@ -112,12 +76,6 @@
             "state": "translated",
             "value": "Saved lyrics"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장된 가사"
-          }
         }
       }
     },
@@ -128,12 +86,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free space"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "여유 공간"
           }
         }
       }
@@ -146,12 +98,6 @@
             "state": "translated",
             "value": "Streamed songs"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스트리밍 곡"
-          }
         }
       }
     },
@@ -162,12 +108,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep songs I listen to"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자주 듣는 곡 자동 보관"
           }
         }
       }
@@ -180,12 +120,6 @@
             "state": "translated",
             "value": "Songs you hear a few times, or like, are downloaded in the background. When the space below is used up, the one heard longest ago is deleted. Downloads you started yourself are never touched."
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "몇 번 들었거나 좋아요한 곡을 백그라운드에서 다운로드합니다. 아래 용량이 다 차면 가장 오래전에 들은 곡부터 지웁니다. 직접 받은 다운로드는 건드리지 않습니다."
-          }
         }
       }
     },
@@ -196,12 +130,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space for them"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "사용할 용량"
           }
         }
       }
@@ -214,12 +142,6 @@
             "state": "translated",
             "value": "Keep after"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "보관 기준"
-          }
         }
       }
     },
@@ -230,12 +152,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld plays"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld회 재생"
           }
         }
       }
@@ -248,12 +164,6 @@
             "state": "translated",
             "value": "Keep liked songs at once"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "좋아요한 곡은 바로 보관"
-          }
         }
       }
     },
@@ -264,12 +174,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lyrics"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사"
           }
         }
       }
@@ -282,12 +186,6 @@
             "state": "translated",
             "value": "Save lyrics with downloads"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다운로드할 때 가사도 저장"
-          }
         }
       }
     },
@@ -298,12 +196,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloads already carry their lyrics inside the file. This also keeps a copy that survives the file being replaced."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다운로드 파일에는 가사가 이미 들어 있습니다. 이 옵션은 파일이 바뀌어도 남는 사본을 따로 보관합니다."
           }
         }
       }
@@ -316,12 +208,6 @@
             "state": "translated",
             "value": "Save lyrics for the offline backup"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오프라인 백업 곡의 가사 저장"
-          }
         }
       }
     },
@@ -332,12 +218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saving %1$lld of %2$lld…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%2$lld곡 중 %1$lld곡 저장 중…"
           }
         }
       }
@@ -350,12 +230,6 @@
             "state": "translated",
             "value": "Saved %1$lld, none found for %2$lld"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld곡 저장, %2$lld곡은 가사를 찾지 못했습니다"
-          }
         }
       }
     },
@@ -366,12 +240,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kept automatically"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자동 보관한 곡"
           }
         }
       }
@@ -384,12 +252,6 @@
             "state": "translated",
             "value": "Saved lyrics"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장된 가사"
-          }
         }
       }
     },
@@ -400,12 +262,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "유지"
           }
         }
       }
@@ -418,12 +274,6 @@
             "state": "translated",
             "value": "Delete all kept songs"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자동 보관한 곡 모두 삭제"
-          }
         }
       }
     },
@@ -434,12 +284,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete all saved lyrics"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장된 가사 모두 삭제"
           }
         }
       }
@@ -452,12 +296,6 @@
             "state": "translated",
             "value": "Remove"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "삭제"
-          }
         }
       }
     },
@@ -468,12 +306,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save lyrics for offline"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사 오프라인 저장"
           }
         }
       }
@@ -486,12 +318,6 @@
             "state": "translated",
             "value": "Lyrics saved for offline"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사 오프라인 저장됨"
-          }
         }
       }
     },
@@ -502,12 +328,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saving lyrics…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사 저장 중…"
           }
         }
       }
@@ -520,12 +340,6 @@
             "state": "translated",
             "value": "No lyrics found"
           }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사를 찾지 못했습니다"
-          }
         }
       }
     },
@@ -536,12 +350,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lyrics are switched off"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가사가 꺼져 있습니다"
           }
         }
       }
