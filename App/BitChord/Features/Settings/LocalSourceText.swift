@@ -39,11 +39,19 @@ enum LocalSourceText {
     static func reading(_ done: Int, of total: Int) -> String {
         String(format: tr("local_source_reading"), locale: LanguageBundle.locale, done, total)
     }
-    /// What Download says for a file in the folder: the lyrics it could keep, since the music is the
-    /// original and is not copied.
-    static func lyricsSaved(_ saved: Int, of total: Int) -> String {
-        saved == 0 ? tr("local_source_lyrics_none")
-                   : String(format: tr("local_source_lyrics_saved"), locale: LanguageBundle.locale, saved, total)
+    static var saveLyricsAll: String { tr("local_source_save_lyrics_all") }
+    static var saveLyricsFolder: String { tr("local_source_save_lyrics_folder") }
+    static var saveLyricsTar: String { tr("local_source_save_lyrics_tar") }
+    static var saveLyricsUnsupported: String { tr("local_source_save_lyrics_unsupported") }
+    static var saveLyricsStop: String { tr("local_source_save_lyrics_stop") }
+    static var saveLyricsNotWritable: String { tr("local_source_save_lyrics_not_writable") }
+    static var saveLyricsSong: String { tr("local_source_save_lyrics_song") }
+    static var saveLyricsSongs: String { tr("local_source_save_lyrics_songs") }
+    static func saveLyricsProgress(_ done: Int, of total: Int) -> String {
+        String(format: tr("local_source_save_lyrics_progress"), locale: LanguageBundle.locale, done, total)
+    }
+    static func saveLyricsSummary(saved: Int, alreadyThere: Int, noLyrics: Int) -> String {
+        String(format: tr("local_source_save_lyrics_summary"), locale: LanguageBundle.locale, saved, alreadyThere, noLyrics)
     }
     static func indexSize(_ size: String) -> String {
         String(format: tr("local_source_index_size"), locale: LanguageBundle.locale, size)

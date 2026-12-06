@@ -2,6 +2,7 @@ import BitChordCore
 import Downloads
 import Foundation
 import NetworkLibrary
+import PlaybackQueue
 
 // The app's active music source: YouTube Music, the listener's Jellyfin server, or a music folder
 // or archive on this device. One setting
@@ -59,6 +60,30 @@ extension AppModel {
     var catalogKey: String {
         if isLocalActive { return sourceListenerKey ?? "local" }
         return isJellyfinActive ? (sourceListenerKey ?? "jellyfin") : "youtube"
+    }
+}
+
+extension AppModel {
+    /// Writes lyrics files for the local source's songs (`ids`, or all of them): a `.lrc` beside each
+    /// song of a folder, `.lrc` entries added to a plain TAR. Says how it went above the mini player
+    /// unless `announce` is off (the Settings row shows its own result).
+    @discardableResult
+    func saveLyricsFiles(ids: [String]?, announce: Bool = true) async -> LocalLyricsWriter.Summary? {
+        do {
+            let summary = try await localSource.saveLyricsFiles(for: ids, lyrics: downloadLyrics)
+            if announce {
+                player.notice = QueueNotice(
+                    message: LocalSourceText.saveLyricsSummary(saved: summary.saved, alreadyThere: summary.alreadyThere, noLyrics: summary.noLyrics),
+                    symbol: summary.saved > 0 ? AppSymbol.check : AppSymbol.error
+                )
+            }
+            return summary
+        } catch {
+            let message = (error as? LocalLyricsWriter.Failure) == .unsupportedArchive
+                ? LocalSourceText.saveLyricsUnsupported : LocalSourceText.saveLyricsNotWritable
+            if announce { player.notice = QueueNotice(message: message, symbol: AppSymbol.error) }
+            return nil
+        }
     }
 }
 

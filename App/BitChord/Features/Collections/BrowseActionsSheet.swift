@@ -1,4 +1,5 @@
 import BitChordCore
+import Downloads
 import PlaybackQueue
 import SwiftUI
 
@@ -104,6 +105,11 @@ struct BrowseActionsSheet: View {
         }
         if remote {
             downloadAllRow
+        }
+        if LocalMusicLibrary.BrowseID.isLocalFolder(item.browseId), model.localSource.canSaveLyricsFiles {
+            SheetActionRow(symbol: "text.quote", label: LocalSourceText.saveLyricsSongs, identifier: "browseActions.saveLyricsFiles") {
+                act { tracks in Task { await model.saveLyricsFiles(ids: tracks.map(\.videoId)) } }
+            }
         }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.chevronRight, label: DetailText.openLabel(of: item.type), identifier: "browseActions.open") {

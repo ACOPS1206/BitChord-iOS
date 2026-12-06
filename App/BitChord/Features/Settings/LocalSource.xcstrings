@@ -301,26 +301,122 @@
         }
       }
     },
-    "local_source_lyrics_saved" : {
-      "comment" : "Notice after Download on local files. %1$d songs got lyrics, out of %2$d.",
+    "local_source_save_lyrics_all" : {
+      "comment" : "Row that writes lyrics files for every song of the local source.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lyrics saved for %1$d of %2$d songs"
+            "value" : "Save lyrics files for all songs"
           }
         }
       }
     },
-    "local_source_lyrics_none" : {
-      "comment" : "Notice after Download on local files when no lyrics were found.",
+    "local_source_save_lyrics_folder" : {
+      "comment" : "Subtitle of that row for a folder.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No lyrics found for these songs"
+            "value" : "Writes a .lrc beside each song. A .lrc that is already there is kept."
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_tar" : {
+      "comment" : "Subtitle of that row for a TAR.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds .lrc entries to the end of the TAR file. Ones already in it are kept."
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_unsupported" : {
+      "comment" : "Subtitle of that row for a ZIP or .tar.gz.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available for a ZIP or .tar.gz: they can't be added to safely. Use a folder or a plain .tar."
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_stop" : {
+      "comment" : "Row that stops writing lyrics files.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop saving lyrics"
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_progress" : {
+      "comment" : "Progress while writing lyrics files. %1$d of %2$d songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving lyrics… %1$d of %2$d"
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_summary" : {
+      "comment" : "Result of writing lyrics files. %1$d written, %2$d already there, %3$d without lyrics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d saved · %2$d already there · %3$d not found"
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_not_writable" : {
+      "comment" : "Error when the music folder or TAR can't be written to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't write to the music folder. It may be read-only, or its storage may not allow changes."
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_song" : {
+      "comment" : "Song menu row for a local song: write its lyrics file.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save lyrics file"
+          }
+        }
+      }
+    },
+    "local_source_save_lyrics_songs" : {
+      "comment" : "Album menu row for a local album: write the lyrics files of its songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save lyrics files"
           }
         }
       }

@@ -90,6 +90,47 @@ final class TarArchiveTests: XCTestCase {
         XCTAssertThrowsError(try TarArchive(url: url))
     }
 
+    // MARK: Adding files
+
+    func testFilesAreAddedToTheEndOfAPlainTar() throws {
+        let url = scratch.appending(path: "grow.tar")
+        try XCTUnwrap(Data(base64Encoded: Self.plain)).write(to: url)
+        let longName = "Artist/Album/" + String(repeating: "Long track name ", count: 8) + ".lrc"
+        let added = try TarArchive.append([
+            (name: "Artist/Album/01 - Intro.lrc", data: Data("[00:01.00]hello".utf8)),
+            (name: "Söng/한글.lrc", data: Data("한글 가사".utf8)),
+            (name: longName, data: Data("long".utf8)),
+            (name: "Artist/Album/01 - Intro.mp3", data: Data("must be skipped: already there".utf8)),
+            (name: "../escape.lrc", data: Data("must be skipped: unsafe".utf8)),
+        ], to: url)
+        XCTAssertEqual(added, 3)
+
+        let tar = try TarArchive(url: url)
+        XCTAssertEqual(tar.entries.count, 5 + 3)
+        XCTAssertEqual(tar.entries.suffix(3).map(\.name), ["Artist/Album/01 - Intro.lrc", "Söng/한글.lrc", longName])
+        let out = scratch.appending(path: "out")
+        try tar.extract(XCTUnwrap(tar.entry(named: "Söng/한글.lrc")), to: out.appending(path: "a.lrc"))
+        XCTAssertEqual(try String(contentsOf: out.appending(path: "a.lrc"), encoding: .utf8), "한글 가사")
+        try tar.extract(XCTUnwrap(tar.entry(named: longName)), to: out.appending(path: "b.lrc"))
+        XCTAssertEqual(try String(contentsOf: out.appending(path: "b.lrc"), encoding: .utf8), "long")
+        // What was there before still reads, and the file ends with a fresh end marker.
+        try tar.extract(XCTUnwrap(tar.entry(named: "Artist/Album/02 - Song.flac")), to: out.appending(path: "song.flac"))
+        XCTAssertEqual(try Data(contentsOf: out.appending(path: "song.flac")), Data(String(repeating: "hello world, ", count: 400).utf8))
+        let bytes = try Data(contentsOf: url)
+        XCTAssertEqual(bytes.count % 512, 0)
+        XCTAssertTrue(bytes.suffix(1024).allSatisfy { $0 == 0 })
+        // A second pass with the same names adds nothing.
+        XCTAssertEqual(try TarArchive.append([(name: "Artist/Album/01 - Intro.lrc", data: Data("x".utf8))], to: url), 0)
+    }
+
+    func testAGzippedTarCannotBeAddedTo() throws {
+        let url = scratch.appending(path: "grow.tar.gz")
+        try XCTUnwrap(Data(base64Encoded: Self.gzipped)).write(to: url)
+        XCTAssertThrowsError(try TarArchive.append([(name: "a.lrc", data: Data())], to: url)) {
+            XCTAssertEqual($0 as? TarArchive.Failure, .cannotAppend)
+        }
+    }
+
     func testMusicArchiveOpensEitherByContent() throws {
         let zipURL = scratch.appending(path: "renamed.bin")
         let tarURL = scratch.appending(path: "renamed2.bin")
