@@ -124,10 +124,39 @@ public final class LyricsRepository: Sendable {
         // Nothing came back (no connection, usually): what was found last time, if lyrics are on.
         // Only from a source that is still switched on, and reported the way a live answer is, so
         // the provider picker shows the row the panel credits.
-        guard !Task.isCancelled, let saved = store?.load(track.videoId), preferences.activeSources.contains(saved.source) else { return nil }
+        // Lyrics somebody saved on purpose show even if their source has been unticked since: they
+        // were asked for by name. Switched off altogether, nothing shows.
+        guard !Task.isCancelled, preferences.syncedLyricsEnabled, let saved = store?.load(track.videoId),
+              preferences.activeSources.contains(saved.source) || store?.isPinned(track.videoId) == true else { return nil }
         await onEvent?(.finished(saved.source, saved))
         return saved
     }
+
+    // MARK: Saved for offline
+
+    /// What asking to keep a track's lyrics came to.
+    public enum PinOutcome: Sendable, Equatable {
+        /// Kept, from this source.
+        case saved(LyricsSource)
+        /// No source had lyrics for it (or there was no connection and none were saved).
+        case notFound
+        /// This repository has nowhere to keep them (no disk store), or lyrics are switched off.
+        case unavailable
+    }
+
+    /// Looks `track`'s lyrics up under the user's settings and keeps what is found until
+    /// ``unpinLyrics(_:)``. A track already kept is looked up again, so its lines are refreshed
+    /// when there is a connection and left as they were when there is not.
+    public func pinLyrics(for track: LyricsTrack, preferences: LyricsPreferences) async -> PinOutcome {
+        guard let store, preferences.syncedLyricsEnabled, !preferences.activeSources.isEmpty else { return .unavailable }
+        guard let found = await lyrics(for: track, preferences: preferences), !Task.isCancelled else { return .notFound }
+        return store.pin(found, videoId: track.videoId, title: track.title, artist: track.artist) ? .saved(found.source) : .unavailable
+    }
+
+    public func unpinLyrics(_ videoId: String) { store?.unpin(videoId) }
+    public func isLyricsPinned(_ videoId: String) -> Bool { store?.isPinned(videoId) ?? false }
+    /// The lyrics kept for offline, newest first.
+    public func pinnedLyrics() -> [LyricsDiskStore.PinnedLyrics] { store?.pinned() ?? [] }
 
     /// Lyrics for `track`.
     ///
