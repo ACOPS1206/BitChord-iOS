@@ -138,9 +138,13 @@ final class AppModel {
     /// finished background transfers.
     @ObservationIgnored private(set) lazy var downloads: DownloadManager = {
         let resolver = streamResolver
+        // A Jellyfin track is fetched from its server as the file it stores; the rest go to the
+        // resolver the player uses.
+        let jellyfinResolver = JellyfinDownloadResolver(credentials: { [weak self] in await self?.jellyfinCredentials },
+                                                        fallback: sourceResolver)
         let manager = DownloadManager.live(
             settings: settings,
-            resolver: sourceResolver,
+            resolver: jellyfinResolver,
             network: network,
             library: downloadLibrary,
             lyricsProvider: downloadLyrics,
