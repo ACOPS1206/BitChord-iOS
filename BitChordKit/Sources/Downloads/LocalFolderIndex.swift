@@ -44,7 +44,7 @@ public struct LocalTrack: Codable, Hashable, Sendable, Identifiable {
         self.artKey = artKey
     }
 
-    public static let idPrefix = "local:"
+    public static let idPrefix = "local:file:"
     public static func isLocalID(_ id: String) -> Bool { id.hasPrefix(idPrefix) }
 
     /// The id a track at `path` is filed under.
