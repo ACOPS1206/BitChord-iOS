@@ -1,0 +1,306 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "music_source_local" : {
+      "comment" : "Music source choice: the music folder or archive on this device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local files"
+          }
+        }
+      }
+    },
+    "local_source_title" : {
+      "comment" : "Settings section for the local music source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local files"
+          }
+        }
+      }
+    },
+    "local_source_footer" : {
+      "comment" : "Help text under the local files section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder, or a .zip, .tar, .tar.gz or .tgz file, in Files. The app reads its tags and keeps one small cover per album; the music itself is played from where it is and is never copied."
+          }
+        }
+      }
+    },
+    "local_source_choose" : {
+      "comment" : "Row that opens the file picker for the local source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose folder or archive"
+          }
+        }
+      }
+    },
+    "local_source_choose_replace" : {
+      "comment" : "Row that opens the file picker to replace the local source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another folder or archive"
+          }
+        }
+      }
+    },
+    "local_source_choose_subtitle" : {
+      "comment" : "Subtitle of the choose row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder, .zip, .tar, .tar.gz or .tgz"
+          }
+        }
+      }
+    },
+    "local_source_summary" : {
+      "comment" : "Summary of the local source: songs, albums, artists. %1$@ is the name, then three counts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$d songs · %3$d albums · %4$d artists"
+          }
+        }
+      }
+    },
+    "local_source_reading" : {
+      "comment" : "Shown while the local source is being read. %1$d of %2$d files.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading… %1$d of %2$d"
+          }
+        }
+      }
+    },
+    "local_source_rescan" : {
+      "comment" : "Row that reads the folder again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan again"
+          }
+        }
+      }
+    },
+    "local_source_rescan_subtitle" : {
+      "comment" : "Subtitle of the rescan row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only new and changed files are read."
+          }
+        }
+      }
+    },
+    "local_source_index_size" : {
+      "comment" : "Storage used by the index and covers. %@ is a size.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index and covers: %@"
+          }
+        }
+      }
+    },
+    "local_source_index_size_subtitle" : {
+      "comment" : "Explains that the music is not counted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The music stays where it is and takes no space here."
+          }
+        }
+      }
+    },
+    "local_source_unpacked" : {
+      "comment" : "Storage used by unpacked archive tracks. %1$@ used, %2$@ limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpacked tracks: %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "local_source_unpacked_subtitle" : {
+      "comment" : "Explains the unpacked tracks of an archive.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A track is unpacked when you play it; the least recently played ones are removed past the limit."
+          }
+        }
+      }
+    },
+    "local_source_limit" : {
+      "comment" : "Picker for how much unpacked archive music may be kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpacked tracks limit"
+          }
+        }
+      }
+    },
+    "local_source_clear_unpacked" : {
+      "comment" : "Row that deletes the unpacked archive tracks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear unpacked tracks"
+          }
+        }
+      }
+    },
+    "local_source_remove" : {
+      "comment" : "Row that forgets the local source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove local source"
+          }
+        }
+      }
+    },
+    "local_source_remove_subtitle" : {
+      "comment" : "Subtitle of the remove row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes the index and covers. The music itself is not touched."
+          }
+        }
+      }
+    },
+    "local_source_not_set_up" : {
+      "comment" : "Page error when the local source has no folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No music folder is set up. Choose one in Settings › Source."
+          }
+        }
+      }
+    },
+    "local_source_page_not_found" : {
+      "comment" : "Page error when a folder page no longer exists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page is no longer in the music folder. Scan the folder again."
+          }
+        }
+      }
+    },
+    "local_source_read_only" : {
+      "comment" : "Error when a playlist is made from the local source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists aren't available for local files."
+          }
+        }
+      }
+    },
+    "local_source_nothing_found" : {
+      "comment" : "Alert when the chosen folder or archive holds no playable music.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No songs were found there. Choose a folder or archive that contains music files (MP3, M4A, FLAC, AAC, WAV…)."
+          }
+        }
+      }
+    },
+    "local_source_unreadable" : {
+      "comment" : "Alert when the chosen item can't be opened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That couldn't be opened. Check that it is still in Files and try again."
+          }
+        }
+      }
+    },
+    "local_source_empty" : {
+      "comment" : "Home and Library when the folder holds no songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No songs in this folder."
+          }
+        }
+      }
+    },
+    "local_source_ok" : {
+      "comment" : "Alert button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

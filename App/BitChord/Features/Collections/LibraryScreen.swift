@@ -102,7 +102,7 @@ struct LibraryScreen: View {
                 shelf.items[index].thumbnailUrl = cover
             }
         }
-        guard !model.isJellyfinActive else { return shelf }
+        guard !model.isJellyfinActive, !model.isLocalActive else { return shelf }
         let ids: Set<String> = [YTMusicRepository.likedMusicBrowseId, "LM"]
         guard !shelf.items.contains(where: { ids.contains($0.browseId ?? "") }) else { return shelf }
         shelf.items.insert(ShelfItem(title: NSLocalizedString("Liked Music", tableName: nil, bundle: LanguageBundle.current, value: "Liked Music", comment: ""),

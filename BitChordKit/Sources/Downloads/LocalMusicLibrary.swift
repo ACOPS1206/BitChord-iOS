@@ -45,9 +45,10 @@ public struct LocalMusicLibrary: Sendable {
 
     public let index: LocalFolderIndex
     private let artDirectory: URL
-    /// The folder's own URL (for a folder source), so a row can name its file; nil for an archive,
-    /// whose tracks are unpacked when played.
+    /// The folder's own URL (for a folder source), so a row can name its file; nil for an archive.
     private let root: URL?
+    /// Where an archive's tracks are unpacked to when played (see ``LocalArchiveCache``).
+    private let unpackDirectory: URL?
 
     private let albums: [Album]
     private let artists: [Artist]
@@ -72,9 +73,10 @@ public struct LocalMusicLibrary: Sendable {
         var artKey: String? { albums.lazy.compactMap(\.artKey).first }
     }
 
-    public init(index: LocalFolderIndex, root: URL?, artDirectory: URL) {
+    public init(index: LocalFolderIndex, root: URL?, artDirectory: URL, unpackDirectory: URL? = nil) {
         self.index = index
         self.root = root
+        self.unpackDirectory = unpackDirectory
         self.artDirectory = artDirectory
         let grouped = Dictionary(grouping: index.tracks) { LocalFolderScanner.albumKey($0.albumArtist, $0.album) }
         let albums = grouped.map { key, tracks -> Album in
@@ -139,10 +141,13 @@ public struct LocalMusicLibrary: Sendable {
 
     public func song(forID id: String) -> Song? { byID[id].map(song) }
 
-    /// Where a folder source's track is. Nil for an archive's, which has no file until it is unpacked.
+    /// Where the track's file is: in the folder itself, or, for an archive's track, where it is put
+    /// when played (there is no file there until then).
     public func fileURL(of track: LocalTrack) -> URL? {
-        guard index.kind == .folder, let root else { return nil }
-        return root.appending(path: track.path)
+        switch index.kind {
+        case .folder: return root.map { $0.appending(path: track.path) }
+        case .archive: return unpackDirectory.map { LocalArchiveCache.destination(for: track, in: $0) }
+        }
     }
 
     private func browseItem(_ album: Album) -> BrowseItem {

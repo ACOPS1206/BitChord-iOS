@@ -57,6 +57,9 @@ final class PlaybackSourceFactory {
     /// Drops the record of a download whose file the engine just failed to open, so the next play
     /// doesn't walk into the same hole (Android's `Downloads.forgetMissing`).
     var forgetMissing: (Song) -> Void = { _ in }
+    /// Where a track of the local source (a music folder or archive) plays from, if the row is one:
+    /// the file in the folder, or an archive's track unpacked first. Asked before anything else.
+    var localSource: (Song) -> PlayableItem.Source? = { _ in nil }
     /// The byte source for a row on the listener's SMB share, WebDAV or Jellyfin server, if it is one.
     var networkSource: (Song) -> (any AudioRangeDataSource)? = { _ in nil }
     /// Called on the main actor as each item's stream resolves (stats for nerds, loudness).
@@ -272,6 +275,7 @@ final class PlaybackSourceFactory {
     ///    (range-chunked with the stream's headers, written to disk as it plays), except HLS, which
     ///    AVFoundation fetches itself (a converted DASH manifest through SourcePlaylistLoader).
     func source(for song: Song) -> PlayableItem.Source {
+        if let fromLocalSource = localSource(song) { return fromLocalSource }
         if let local = Self.localFileURL(of: song) {
             return .file(local)
         }
@@ -870,6 +874,7 @@ final class PlaybackSourceFactory {
         return songs.prefix(AudioStreamCache.queueDepth).compactMap { song in
             guard SourceRegistry.parseTrackKey(song.videoId) == nil,
                   Self.localFileURL(of: song) == nil,
+                  localSource(song) == nil,
                   networkSource(song) == nil,
                   savedFile(song) == nil,
                   !isPinnedToOriginal(song.videoId) else { return nil }

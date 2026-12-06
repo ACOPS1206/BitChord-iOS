@@ -1,4 +1,5 @@
 import BitChordCore
+import Downloads
 import NetworkLibrary
 import Sources
 import SwiftUI
@@ -24,7 +25,8 @@ struct SourcesScreen: View {
     var body: some View {
         let model = model ?? SourcesModel(registry: app.sourceRegistry)
         SourcesList(model: model, metered: metered, editing: $editing, editingLibrary: $editingLibrary,
-                    confirmJioSaavn: $confirmJioSaavn, tester: { kind, values in try await app.testRemoteLibrary(kind, values) })
+                    confirmJioSaavn: $confirmJioSaavn, tester: { kind, values in try await app.testRemoteLibrary(kind, values) },
+                    localSource: app.localSource)
             .navigationTitle(L10n.source)
             .navigationBarTitleDisplayMode(.large)
             .onAppear { if self.model == nil { self.model = model } }
@@ -61,6 +63,8 @@ struct SourcesList: View {
     @Binding var editingLibrary: RemoteLibraryKind?
     @Binding var confirmJioSaavn: Bool
     let tester: RemoteLibraryTester
+    /// The local source's store; nil where the list is hosted without the app's model.
+    var localSource: LocalSourceStore?
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
@@ -95,7 +99,7 @@ struct SourcesList: View {
             SettingsGroup(header: JellyfinText.musicSource, footer: JellyfinText.musicSourceFooter) {
                 Picker(JellyfinText.musicSource, selection: $settings.musicSource) {
                     ForEach(CatalogSource.allCases) { source in
-                        Text(source == .jellyfin ? JellyfinText.musicSourceJellyfin : JellyfinText.musicSourceYouTubeMusic).tag(source)
+                        Text(Self.name(of: source)).tag(source)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -108,6 +112,7 @@ struct SourcesList: View {
             RemoteLibrarySection(kind: .webDAV, tester: tester) { editingLibrary = .webDAV }
             RemoteLibrarySection(kind: .smb, tester: tester) { editingLibrary = .smb }
             RemoteLibrarySection(kind: .jellyfin, tester: tester) { editingLibrary = .jellyfin }
+            if let localSource { LocalSourceSection(store: localSource) }
 
             SettingsGroup(header: L10n.sourceMatching, footer: L10n.upgradeLengthSlackFooter) {
                 SettingsSliderRow(
@@ -125,6 +130,14 @@ struct SourcesList: View {
         .settingsGroupList()
         // Dragging a row only works in edit mode, which also draws the grips.
         .environment(\.editMode, .constant(.active))
+    }
+
+    private static func name(of source: CatalogSource) -> String {
+        switch source {
+        case .youTubeMusic: return JellyfinText.musicSourceYouTubeMusic
+        case .jellyfin: return JellyfinText.musicSourceJellyfin
+        case .localFiles: return LocalSourceText.musicSource
+        }
     }
 
     private func row(_ config: SourceConfig, position: Int, ceiling: AudioQuality) -> some View {

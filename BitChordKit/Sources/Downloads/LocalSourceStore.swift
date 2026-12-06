@@ -49,6 +49,7 @@ public final class LocalSourceStore {
     private var configURL: URL { directory.appending(path: "source.json") }
     private var indexURL: URL { directory.appending(path: "index.json") }
     private var artDirectory: URL { directory.appending(path: "Covers", directoryHint: .isDirectory) }
+    private var unpackDirectory: URL { directory.appending(path: "Unpacked", directoryHint: .isDirectory) }
 
     // MARK: Loading
 
@@ -59,7 +60,7 @@ public final class LocalSourceStore {
         open(url, kind: config.kind)
         if let data = try? Data(contentsOf: indexURL), let index = try? JSONDecoder().decode(LocalFolderIndex.self, from: data),
            index.version == LocalFolderIndex.currentVersion {
-            library = LocalMusicLibrary(index: index, root: config.kind == .folder ? url : nil, artDirectory: artDirectory)
+            library = LocalMusicLibrary(index: index, root: config.kind == .folder ? url : nil, artDirectory: artDirectory, unpackDirectory: unpackDirectory)
         }
     }
 
@@ -162,7 +163,7 @@ public final class LocalSourceStore {
     private func adopt(_ index: LocalFolderIndex, root: URL?) {
         if let data = try? JSONEncoder().encode(index) { try? data.write(to: indexURL, options: .atomic) }
         removeUnusedCovers(keeping: index)
-        library = LocalMusicLibrary(index: index, root: root, artDirectory: artDirectory)
+        library = LocalMusicLibrary(index: index, root: root, artDirectory: artDirectory, unpackDirectory: unpackDirectory)
         revision += 1
     }
 
@@ -192,7 +193,7 @@ public final class LocalSourceStore {
     /// Nil when the id isn't this source's.
     public func playableURL(forVideoId videoId: String) async throws -> URL? {
         guard LocalTrack.isLocalID(videoId), let library, let track = library.track(forID: videoId) else { return nil }
-        if let direct = library.fileURL(of: track) { return direct }
+        if library.index.kind == .folder { return library.fileURL(of: track) }
         let archive = try await openArchive()
         return try await cache.file(for: track, in: archive)
     }
