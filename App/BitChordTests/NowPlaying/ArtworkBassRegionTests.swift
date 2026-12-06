@@ -69,6 +69,19 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertFalse(region(speck).groups.contains(ArtworkBassRegion.darkKey))
     }
 
+    func testAFaintStreakOfColourOnABlackCoverIsTheSecondColour() {
+        // Black, white eyes and three pixels of red: black and the red, not black alone.
+        let cover = pixels { x, y in
+            if y == 19 && x < 3 { return (200, 30, 30, 255) }
+            if y == 5 && x < 4 { return (240, 240, 240, 255) }
+            return (8, 10, 18, 255)
+        }
+        let analysis = region(cover)
+        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.darkKey, 12])
+        XCTAssertEqual(analysis.keys.filter { $0 == 12 }.count, 3)
+        XCTAssertEqual(analysis.weight, 1)
+    }
+
     func testOneColourAloneFallsBackToItsDarkParts() {
         // Flat: nothing to swell.
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (200, 30, 30, 255) }, side: side))
@@ -200,11 +213,10 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (0, 0, 0, 0) }, side: side), 1, "see-through: nothing to measure")
     }
 
-    func testOnlyADarkCoverGrowsTheWholeBackdrop() {
-        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: 1), 0, "a bright cover: only its region swells")
-        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: ArtworkBassRegion.maximumGain), ArtworkBassPulse.darkCoverGrowth, accuracy: 1e-9)
-        XCTAssertGreaterThan(ArtworkBassPulse.baseGrowth(gain: 1.6), ArtworkBassPulse.baseGrowth(gain: 1.2))
-        XCTAssertEqual(ArtworkBassPulse.baseGrowth(gain: 5), ArtworkBassPulse.darkCoverGrowth, accuracy: 1e-9, "never past the cap")
+    func testADarkCoversCopyIsLitAndABrightOneIsNot() {
+        XCTAssertEqual(ArtworkBassPulse.brightness(gain: 1), -0.12, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBassPulse.brightness(gain: ArtworkBassRegion.maximumGain), 0.08, accuracy: 1e-9)
+        XCTAssertGreaterThan(ArtworkBassPulse.brightness(gain: 1.6), ArtworkBassPulse.brightness(gain: 1.2))
     }
 
     func testOnlyAFreshNewBeatIsDrawn() {
