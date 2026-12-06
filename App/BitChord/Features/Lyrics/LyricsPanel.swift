@@ -273,8 +273,12 @@ struct LyricsPanelContent: View {
         Group {
             // "None" is a finding, and only worth reporting once the lookup has come back with it.
             if looking {
-                LyricsSkeleton()
-                    .accessibilityHidden(true)
+                // The system's own spinner, centred where the lyrics will appear.
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("lyrics.loading")
             } else {
                 Text(L10n.noLyricsForTrack)
                     .font(.headline)
@@ -982,65 +986,6 @@ private struct LyricSectionHeader: View {
             .padding(.top, first ? 6 : 24)
             .padding(.bottom, 8)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// Stands in for the lyrics while the lookup is out: the shape of the page they will fill, a
-/// band of light crossing the whole column.
-private struct LyricsSkeleton: View {
-    /// One entry per line of the song, one fraction per row it wraps to.
-    private static let blocks: [[CGFloat]] = [
-        [0.97, 0.54],
-        [0.92, 0.99, 0.41],
-        [0.68],
-        [0.95, 0.73],
-        [0.89, 0.96, 0.37],
-    ]
-    private static let period: TimeInterval = 1.4
-
-    var body: some View {
-        GeometryReader { geometry in
-            let column = geometry.size.width
-            TimelineView(.animation) { timeline in
-                let sweep = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
-                VStack(alignment: .leading, spacing: 35) {
-                    ForEach(Self.blocks.indices, id: \.self) { block in
-                        VStack(alignment: .leading, spacing: 15) {
-                            ForEach(Self.blocks[block].indices, id: \.self) { row in
-                                bar(width: column * Self.blocks[block][row], column: column, sweep: sweep)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.top, LyricsPanelMetrics.topPadding)
-        // The page has more bars than a short panel has room for. They stay inside the panel,
-        // fading out at its foot the way the lines do, rather than running on over the
-        // scrubber, the transport and the volume row below it.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: LyricsPanelMetrics.edgeFade)
-            }
-        }
-    }
-
-    /// Every bar sweeps against the column's width rather than its own, so one band crosses the page.
-    private func bar(width: CGFloat, column: CGFloat, sweep: Double) -> some View {
-        let band = column * 0.45
-        let startX = -band + CGFloat(sweep) * (column + band * 2)
-        return RoundedRectangle(cornerRadius: 4)
-            .fill(.white.opacity(0.10))
-            .overlay(alignment: .leading) {
-                LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.26), .white.opacity(0.10)], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: band)
-                    .offset(x: startX)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .frame(width: width, height: 26)
     }
 }
 
