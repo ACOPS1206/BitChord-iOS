@@ -249,6 +249,13 @@ Core features come first. Each item has: what the user can do, the source files,
   - Done: with Wi-Fi only on, downloads wait while on cellular.
   - Tests: DownloadsTests/DownloadQualityRequestTests.testEachRungAsksTheResolverForTheMatchingRequest, DownloadsTests/DownloadWiFiOnlyTests.testADownloadWaitsOnCellularAndStartsOnWifi, DownloadsTests/DownloadWiFiOnlyTests.testWifiOnlyRefusesMeteredConnectionsAndNothingElse
 
+- [x] **Offline storage (iOS only)**
+  - One page (Library's On device shelf, the Downloads toolbar, Home when the feed fails to load) for what is kept for playing without a connection. Offline mode: playback treats the device as offline and lyrics are served only from what an earlier lookup left on disk, even with a connection. Keep streamed songs: a song heard a few times (2, 3, 5 or 10 plays, each past half a minute) or liked is downloaded in the background, up to a space limit (1 to 20 GB), and the one heard longest ago goes first; only songs it downloaded itself are ever deleted, and each can be kept for good or removed from the page.
+  - Files: `Downloads/AutoKeep.swift`, `Services/AutoKeepObserver.swift`, `Features/Downloads/OfflineSavesScreen.swift`, `Lyrics/Repository/LyricsRepository.swift` (the offline switch)
+  - Done: with offline mode on and a connection present, a saved song plays and nothing is requested.
+  - Tests: DownloadsTests/AutoKeepTests, LyricsTests/OfflineLyricsTests, BitChordTests/OfflineSaveSettingsTests
+  - Note: Not run on a device yet. Only YouTube tracks are kept automatically (a file or a source module's track is not fetched again). A like is heard only for the track that is playing; one given from a menu counts through the plays the song gets afterwards. Offline mode does not hide or skip songs that need a connection; it changes how playback and lyrics ask, and the page lists what is on the device. Lyrics need no saving of their own: a download carries its lyrics inside the file, and every lookup that worked is kept on disk (the newest 3,000 tracks). Not covered: keeping a whole playlist or album automatically.
+
 ### 2.7 Playback extras
 
 - [x] **Crossfade (0–12 s)**

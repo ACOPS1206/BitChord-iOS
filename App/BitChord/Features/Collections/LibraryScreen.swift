@@ -106,7 +106,8 @@ struct LibraryScreen: View {
     /// Holding a card (MainActivity's `onBrowseLongPress`): the album or playlist menu. An artist is a
     /// selection of work rather than a running order, so holding one does nothing.
     private func longPress(_ item: ShelfItem) {
-        guard let browse = item.asBrowseItem(), browse.type != .artist, browse.browseId != LocalBrowseID.offlineBackup else { return }
+        guard let browse = item.asBrowseItem(), browse.type != .artist, browse.browseId != LocalBrowseID.offlineBackup,
+              browse.browseId != LocalBrowseID.offlineSaves else { return }
         Haptics.shared.play(.tap)
         model.router.present(.browseActions(browse))
     }
@@ -146,6 +147,8 @@ enum LibraryShelves {
             ShelfItem(title: L10n.localMusic, subtitle: L10n.audioFilesOnDevice, thumbnailUrl: nil, videoId: nil, browseId: LocalBrowseID.all),
             ShelfItem(title: DownloadsText.offlineBackup, subtitle: DownloadsText.offlineBackupSubtitle, thumbnailUrl: nil, videoId: nil,
                       browseId: LocalBrowseID.offlineBackup),
+            ShelfItem(title: OfflineText.title, subtitle: OfflineText.tr("offline_saves_subtitle"), thumbnailUrl: nil, videoId: nil,
+                      browseId: LocalBrowseID.offlineSaves),
         ] + remotes + playlists)
     }
 }

@@ -99,11 +99,18 @@ final class AppModel {
     @ObservationIgnored let palettes: ArtworkPaletteCache
     @ObservationIgnored let launch: AppLaunchOptions
 
+    /// Offline mode, readable from playback and the lyrics lookup, which ask off the main actor.
+    /// Created with the model so the first track already knows.
+    @ObservationIgnored let offlineModeFlag = OfflineModeFlag()
+    /// The switches behind Offline storage: offline mode, keeping streamed songs, saved lyrics.
+    @ObservationIgnored private(set) lazy var offlineSaves = OfflineSaveSettings(flag: offlineModeFlag)
+
     /// Lyrics from the sixteen providers, with InnerTube's signed-in client behind the two YouTube ones.
     @ObservationIgnored private(set) lazy var lyrics = LyricsRepository(
         session: BitChordHTTP.session,
         innerTube: InnerTubeLyricsClient(client: innerTube),
-        store: launch.integratesWithSystem && !launch.isUITest ? .standard : nil
+        store: launch.integratesWithSystem && !launch.isUITest ? .standard : nil,
+        isOffline: { [flag = offlineModeFlag] in flag.isOn }
     )
 
     /// The playing track's lyrics, looked up as the track changes and shared by everything that
@@ -149,6 +156,34 @@ final class AppModel {
     /// What is saved on this device (downloads and Files imports). Opened on first use: the
     /// first track that needs to know whether it is saved.
     @ObservationIgnored private(set) lazy var downloadLibrary = DownloadLibrary.live()
+
+    /// Streamed songs that earned a download (heard a few times, or liked), and the space they may
+    /// take. Only what it downloaded itself is ever deleted.
+    @ObservationIgnored private(set) lazy var autoKeeper: AutoKeeper = {
+        let library = downloadLibrary
+        let manager = downloads
+        let saves = offlineSaves
+        let network = network
+        return AutoKeeper(
+            store: launch.integratesWithSystem && !launch.isUITest ? .applicationSupport("AutoKeep") : nil,
+            hooks: AutoKeeper.Hooks(
+                rules: { saves.rules },
+                // Only YouTube's own tracks: a file or a source module's track is not one to fetch again.
+                isEligible: { YouTubeVideoIdShape.isValid($0.videoId) },
+                isSaved: { library.isDownloaded($0) },
+                isInFlight: { manager.active[$0] != nil },
+                canDownloadNow: { !saves.offlineMode && network.status.isOnline && manager.downloadsAllowed },
+                enqueue: { _ = manager.download([$0]) },
+                sizeOf: { id in
+                    library.savedFileURL(for: id).flatMap {
+                        (try? FileManager.default.attributesOfItem(atPath: $0.path(percentEncoded: false)))?[.size] as? Int64
+                    }
+                },
+                remove: { ids in _ = library.delete(ids) },
+                protected: { [weak self] in Set([self?.player.currentSong?.videoId].compactMap { $0 }) }
+            )
+        )
+    }()
 
     /// Artist pictures, pages and genres, kept on this device. Loaded at launch (`start()`).
     @ObservationIgnored private(set) lazy var replayFacts = ReplayArtistFacts.standard(
@@ -314,7 +349,7 @@ final class AppModel {
             atmosAllowed: { DeviceCodecs.shared.playsDolbyAtmos && Self.atmosSetting.value },
             onRefused: { url, status in Task { await resolver.onPlaybackRefused(url: url, statusCode: status) } }
         )
-        sources.isOffline = { [network] in !network.status.isOnline }
+        sources.isOffline = { [network, flag = offlineModeFlag] in !network.status.isOnline || flag.isOn }
         // An add-on's lossless and Atmos arrive as playlists: laid out as one file each, so the
         // cache fetches them once and keeps them.
         sources.segmented = SegmentedSources(session: BitChordHTTP.session) { SourceManifestFiles.standard.playlistText(for: $0) }
@@ -507,6 +542,7 @@ final class AppModel {
             YouTubeHistoryObserver(tracker: historyTracker),
             JellyfinPlayObserver(library: { [weak self] in self?.jellyfinLibrary }),
             WidgetSnapshotObserver(player: player),
+            AutoKeepObserver(keeper: { [weak self] in self?.autoKeeper }),
             OfflineBackupObserver(backup: offlineBackup, upcoming: { [weak self] in
                 Array((self?.player.queue.state.upcoming ?? []).prefix(AudioStreamCache.queueDepth))
             }),
@@ -523,6 +559,7 @@ final class AppModel {
             // Downloads re-attach to their background session soon after launch, off the first frame.
             try? await Task.sleep(for: .seconds(2))
             _ = self.downloads
+            self.autoKeeper.settle()
         }
         Task.detached(priority: .utility) { [streamResolver] in
             await streamResolver.prewarm()

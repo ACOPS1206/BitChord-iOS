@@ -54,6 +54,8 @@ public final class LyricsRepository: Sendable {
     /// Where found lyrics are kept for a track with no connection; nil keeps nothing.
     private let store: LyricsDiskStore?
     private let recordings = LyricsISRCMemory(capacity: 100)
+    /// Whether to leave the network alone and serve only what is on disk (the app's offline mode).
+    private let isOffline: @Sendable () -> Bool
 
     /// - Parameters:
     ///   - session: the session every built-in provider uses.
@@ -67,9 +69,11 @@ public final class LyricsRepository: Sendable {
         innerTube: (any LyricsInnerTubeClient)? = nil,
         overrides: [LyricsSource: any LyricsProvider] = [:],
         identifier: (any LyricsRecordingIdentifier)? = nil,
-        store: LyricsDiskStore? = nil
+        store: LyricsDiskStore? = nil,
+        isOffline: @escaping @Sendable () -> Bool = { false }
     ) {
         self.store = store
+        self.isOffline = isOffline
         let innerTube = innerTube ?? LyricsWebRemixClient(session: session)
         let paxSenix = PaxSenixProvider(session: session)
         let bini = BiniLyricsProvider(session: session)
@@ -110,6 +114,8 @@ public final class LyricsRepository: Sendable {
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
     ) async -> LyricsResult? {
         setPaxSenixAPIKey(preferences.paxSenixAPIKey)
+        // Offline mode asks nobody: what was found before, or nothing.
+        if isOffline() { return await saved(for: track, preferences: preferences, onEvent: onEvent) }
         let found = await lyrics(
             for: track,
             sources: preferences.activeSources,
@@ -122,9 +128,18 @@ public final class LyricsRepository: Sendable {
             return found
         }
         // Nothing came back (no connection, usually): what was found last time, if lyrics are on.
-        // Only from a source that is still switched on, and reported the way a live answer is, so
-        // the provider picker shows the row the panel credits.
-        guard !Task.isCancelled, let saved = store?.load(track.videoId), preferences.activeSources.contains(saved.source) else { return nil }
+        return await saved(for: track, preferences: preferences, onEvent: onEvent)
+    }
+
+    /// What is on disk for `track`. Only from a source that is still switched on, and reported the
+    /// way a live answer is, so the provider picker shows the row the panel credits.
+    private func saved(
+        for track: LyricsTrack,
+        preferences: LyricsPreferences,
+        onEvent: (@Sendable (LyricsProviderEvent) async -> Void)?
+    ) async -> LyricsResult? {
+        guard !Task.isCancelled, preferences.syncedLyricsEnabled, let saved = store?.load(track.videoId),
+              preferences.activeSources.contains(saved.source) else { return nil }
         await onEvent?(.finished(saved.source, saved))
         return saved
     }
