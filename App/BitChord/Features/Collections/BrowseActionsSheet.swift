@@ -64,7 +64,10 @@ struct BrowseActionsSheet: View {
             }
         }
         .presentationDragIndicator(.visible)
-        .onDisappear { store.pageMenuContext = nil }
+        .onDisappear {
+            store.pageMenuContext = nil
+            store.pageSearch = nil
+        }
         .task(id: item.browseId) {
             await store.loadPlaylistsIfNeeded()
             await store.resolvePlaylistOwnership(item.browseId)
@@ -85,6 +88,12 @@ struct BrowseActionsSheet: View {
             SheetActionRow(symbol: AppSymbol.shuffle, label: L10n.shuffle, identifier: "browseActions.shuffle") {
                 // Shuffle goes on before the queue is built, so it is built shuffled.
                 act { player.shufflePlay($0, source: source) }
+            }
+        }
+        if !fromCard, let search = store.pageSearch {
+            SheetActionRow(symbol: AppSymbol.search, label: L10n.searchThisList, identifier: "browseActions.search") {
+                close()
+                search()
             }
         }
         SheetActionRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "browseActions.playNext") {

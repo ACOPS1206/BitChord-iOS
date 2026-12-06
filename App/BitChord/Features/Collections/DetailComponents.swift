@@ -102,6 +102,10 @@ struct DetailArtworkHeaderBackground: View {
     /// page. Always running — there is no transport here to follow, and the page is only up while
     /// it is being read.
     var canvas: CanvasArtwork?
+    /// A longer, eased fade into the page's colour and no blurred merge band across the join: the
+    /// foot of the sleeve is the page's colour outright. A playlist's cover is whatever its first
+    /// track's is (often a pale sleeve), and the band showed there as a ghost copy of it.
+    var settled = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -114,13 +118,29 @@ struct DetailArtworkHeaderBackground: View {
                     }
                 }
                 .overlay {
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.55),
-                        .init(color: palette.wash.withAlpha(0.88).color, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
+                    if settled {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.38),
+                            .init(color: palette.wash.withAlpha(0.30).color, location: 0.58),
+                            .init(color: palette.wash.withAlpha(0.72).color, location: 0.80),
+                            .init(color: palette.wash.color, location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.55),
+                            .init(color: palette.wash.withAlpha(0.88).color, location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    // Under the status bar and the bar's buttons: a pale sleeve would lose them.
+                    if settled {
+                        LinearGradient(colors: [.black.opacity(0.38), .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 140)
+                    }
                 }
                 .clipped()
-            if !reduceBlur {
+            if !reduceBlur && !settled {
                 // The merge band: centred on the artwork's foot, arriving from nothing and leaving
                 // to nothing so it has no edge of its own.
                 art
