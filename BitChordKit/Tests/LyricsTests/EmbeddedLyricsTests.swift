@@ -102,6 +102,17 @@ final class EmbeddedLyricsTests: XCTestCase {
         XCTAssertNil(EmbeddedLyrics.sidecar(path: nil))
     }
 
+    func testALrcBesideAnMp3IsItsLyrics() async throws {
+        let directory = try packageDirectory([:])
+        let song = directory.appendingPathComponent("Band - Title.mp3")
+        try Data(repeating: 1, count: 16).write(to: song)
+        XCTAssertNil(EmbeddedLyrics.rawText(forFileAt: song), "no .lrc, and an MP3 has no field to read")
+        try lrc.write(to: directory.appendingPathComponent("Band - Title.lrc"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(EmbeddedLyrics.rawText(forFileAt: song), lrc)
+        let lines = await EmbeddedLyrics.lyrics(forFileAt: song)
+        XCTAssertEqual(lines?.map(\.text), LRCFormat.parse(lrc).map(\.text))
+    }
+
     func testReadsAFileOnDiskAndSplitsItsBackingVocals() async throws {
         let directory = try packageDirectory([:])
         let file = directory.appendingPathComponent("song.m4a")

@@ -173,11 +173,19 @@ public struct DownloadStore: Sendable {
         return millis > 0 ? millis : nil
     }
 
+    /// Where the lyrics of a track whose container has no field for them (an MP3, say) are kept:
+    /// `Artist - Title.lrc` beside `Artist - Title.mp3`.
+    public static func lyricsSidecar(for file: URL) -> URL {
+        file.deletingPathExtension().appendingPathExtension("lrc")
+    }
+
     /// Deletes a recorded file and returns how many bytes that freed (0 when it was already gone).
+    /// Its lyrics sidecar, if it has one, goes with it.
     @discardableResult
     public func delete(relativePath: String) -> Int64 {
         let url = url(forRelativePath: relativePath)
         let bytes = Self.fileSize(url)
+        try? FileManager.default.removeItem(at: Self.lyricsSidecar(for: url))
         do {
             try FileManager.default.removeItem(at: url)
             return bytes

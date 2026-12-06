@@ -38,10 +38,29 @@ public enum EmbeddedLyrics {
         }.value
     }
 
+    /// The raw LRC text of a downloaded or imported file: the `.lrc` beside it, else what is inside
+    /// it. Blocking file reads: call off the main actor.
+    public static func rawText(forFileAt url: URL) -> String? { read(url) }
+
+    /// `Artist - Title.lrc` beside `Artist - Title.mp3`: where a download keeps lyrics for a
+    /// container with no field of its own for them. Bounded like ``sidecar(path:)``.
+    static func siblingLRC(of url: URL) -> String? {
+        let file = url.deletingPathExtension().appendingPathExtension("lrc")
+        guard file != url,
+              let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+              (attributes[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.intValue, (1...maxTagBytes).contains(size),
+              let data = try? Data(contentsOf: file)
+        else { return nil }
+        let text = String(decoding: data, as: UTF8.self)
+        return text.kIsBlank ? nil : text
+    }
+
     /// The raw LRC text for the file, preferring this app's word-timed field.
     static func read(_ url: URL) -> String? {
         guard url.isFileURL else { return nil }
         if let sidecar = sidecar(path: url.path) { return sidecar }
+        if let sibling = siblingLRC(of: url) { return sibling }
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: maxTagBytes) else { return nil }

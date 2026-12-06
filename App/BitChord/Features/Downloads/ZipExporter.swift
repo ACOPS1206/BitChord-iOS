@@ -1,8 +1,10 @@
 import BitChordCore
 import Downloads
 import Foundation
+import Lyrics
 
-/// Builds a zip of the downloaded songs for the share sheet (iOS only).
+/// Builds a zip of the downloaded songs for the share sheet (iOS only), each with its lyrics as an
+/// `.lrc` file beside it where there are any.
 ///
 /// Songs saved as part of an album or playlist go in a folder of that name; the rest sit at the top.
 /// The zip is made by the system (`NSFileCoordinator` with `.forUploading`), which streams it, so a
@@ -30,6 +32,26 @@ enum ZipExporter {
         return library.songs(includeImported: false).compactMap { song in
             library.savedFileURL(for: song.videoId).map { ZipStaging.Entry(song: song, file: $0, folder: folderOf[song.videoId]) }
         }
+    }
+
+    /// `entries` with each song's lyrics added, as plain LRC: the `.lrc` beside the file or the
+    /// lyrics inside it (word timings dropped, so any player reads them), else what the lyrics
+    /// cache last found for it. Runs off the main actor: it reads every file's tags.
+    static func addingLyrics(to entries: [ZipStaging.Entry], store: LyricsDiskStore = .standard) async -> [ZipStaging.Entry] {
+        await Task.detached(priority: .utility) {
+            entries.map { entry in
+                let lrc: String?
+                if let raw = EmbeddedLyrics.rawText(forFileAt: entry.file) {
+                    lrc = LRCFormat.lrc(from: LRCFormat.parse(raw))
+                } else if let cached = store.load(entry.song.videoId) {
+                    lrc = LRCFormat.lrc(from: cached.lines)
+                } else {
+                    lrc = nil
+                }
+                return ZipStaging.Entry(song: entry.song, file: entry.file, folder: entry.folder,
+                                        lyrics: lrc.flatMap { $0.isEmpty ? nil : $0 })
+            }
+        }.value
     }
 
     /// Writes `BitChord Music.zip` under a fresh temp folder and returns it. Runs off the main actor.

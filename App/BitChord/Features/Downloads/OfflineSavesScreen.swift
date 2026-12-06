@@ -175,9 +175,10 @@ struct OfflineSavesScreen: View {
 
     private func prepareZip() {
         zip = .preparing
-        let entries = ZipExporter.entries(from: model.downloadLibrary)
+        let found = ZipExporter.entries(from: model.downloadLibrary)
         Task {
             do {
+                let entries = await ZipExporter.addingLyrics(to: found)
                 zip = .ready(try await ZipExporter.makeArchive(entries))
             } catch ZipExporter.Failure.nothingToShare {
                 zip = .failed(OfflineText.tr("zip_nothing"))

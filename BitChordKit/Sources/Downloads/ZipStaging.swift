@@ -15,11 +15,14 @@ public enum ZipStaging {
         public let file: URL
         /// A folder of its own inside the archive (an album or playlist), or nil for the top level.
         public let folder: String?
+        /// The song's lyrics as LRC, written beside it as `Artist - Title.lrc`; nil for none.
+        public let lyrics: String?
 
-        public init(song: Song, file: URL, folder: String? = nil) {
+        public init(song: Song, file: URL, folder: String? = nil, lyrics: String? = nil) {
             self.song = song
             self.file = file
             self.folder = folder
+            self.lyrics = lyrics
         }
     }
 
@@ -30,6 +33,8 @@ public enum ZipStaging {
         public var skipped: Int
         /// Bytes placed, from the sizes the files reported.
         public var bytes: Int64
+        /// `.lrc` files written beside their songs.
+        public var lyricFiles: Int = 0
     }
 
     /// Places every entry under `root` as `[Folder/]Artist - Title.ext`. Two songs that would share a
@@ -54,6 +59,10 @@ public enum ZipStaging {
                     try fm.copyItem(at: entry.file, to: destination)
                 }
                 result.staged += 1
+                if let lyrics = entry.lyrics, !lyrics.isEmpty {
+                    let lrc = destination.deletingPathExtension().appendingPathExtension("lrc")
+                    if (try? lyrics.write(to: lrc, atomically: true, encoding: .utf8)) != nil { result.lyricFiles += 1 }
+                }
                 let size = (try? entry.file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                 result.bytes += Int64(size)
             } catch {
