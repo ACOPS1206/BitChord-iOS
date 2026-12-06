@@ -192,6 +192,20 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(region.centroid.y, 0.5, accuracy: 0.03)
     }
 
+    func testADarkCoverSwellsMoreThanABrightOne() {
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (240, 200, 150, 255) }, side: side), 1)
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (102, 80, 60, 255) }, side: side), 1, accuracy: 0.03, "0.4: bright enough")
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (45, 40, 30, 255) }, side: side), 0.35 / (45.0 / 255) * 1, accuracy: 0.01, "0.18: 2 times")
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (10, 8, 6, 255) }, side: side), ArtworkBassRegion.maximumGain, "near-black: held at the cap")
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (0, 0, 0, 0) }, side: side), 1, "see-through: nothing to measure")
+    }
+
+    func testADarkCoversCopyIsLitAndABrightOneIsNot() {
+        XCTAssertEqual(ArtworkBassPulse.brightness(gain: 1), -0.12, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBassPulse.brightness(gain: ArtworkBassRegion.maximumGain), 0.08, accuracy: 1e-9)
+        XCTAssertGreaterThan(ArtworkBassPulse.brightness(gain: 1.6), ArtworkBassPulse.brightness(gain: 1.2))
+    }
+
     func testOnlyAFreshNewBeatIsDrawn() {
         let event = UInt64(1_000) << 8 | 200
         XCTAssertTrue(ArtworkBassPulse.isNew(event, after: 0, nowMs: 1_100))
