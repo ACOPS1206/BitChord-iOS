@@ -173,10 +173,13 @@ public struct LyricLine: Sendable {
     /// slowly and a rattled-off one snaps. Whitespace between two words is credited to the
     /// gap between them: it fills as the singer moves on rather than jumping ahead of the
     /// next word's first letter.
-    public func revealedChars(_ positionMs: Int) -> Float {
+    ///
+    /// With `byCharacter` off the highlight does not cross a word: each is revealed whole as it
+    /// starts, so the line lights word by word.
+    public func revealedChars(_ positionMs: Int, byCharacter: Bool = true) -> Float {
         if let source = timingSource {
             if source.text.isEmpty { return 0 }
-            return kClamp(source.revealedChars(positionMs) / Float(source.text.kLength), 0, 1) * Float(text.kLength)
+            return kClamp(source.revealedChars(positionMs, byCharacter: byCharacter) / Float(source.text.kLength), 0, 1) * Float(text.kLength)
         }
         if words.isEmpty { return positionMs >= timeMs ? Float(text.kLength) : 0 }
         var offset = 0
@@ -186,6 +189,7 @@ public struct LyricLine: Sendable {
             let start = text.kIndexOf(word.text, from: offset) ?? offset
             let end = start + word.text.kLength
             if positionMs < word.startMs { return Float(start) }
+            if !byCharacter { offset = end; if positionMs < (words.kGet(index + 1)?.startMs ?? Int.max) { return Float(end) }; continue }
             if positionMs < word.endMs {
                 let span = max(word.endMs - word.startMs, 1)
                 let through = Float(positionMs - word.startMs) / Float(span)

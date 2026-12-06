@@ -759,6 +759,7 @@ private struct LyricPickGesture: ViewModifier {
 /// One line of the song: the lead, its translation or romanization, and the answering vocal
 /// under it. They are one row — they scale and dim together, and tapping any of them seeks.
 private struct LyricRow: View {
+    @Environment(AppSettings.self) private var settings
     let line: LyricLine
     let sub: LyricLine?
     let active: Bool
@@ -885,7 +886,8 @@ private struct LyricRow: View {
             : LyricRowStyle.litAlpha(synced: synced, sung: sung, active: active)
         return ScaledLyricVoice(
             line: voice,
-            style: LyricVoiceStyle(typeface: typeface, alignEnd: alignEnd, room: room, sweeps: sweeps, rises: rises, feather: active),
+            style: LyricVoiceStyle(typeface: typeface, alignEnd: alignEnd, room: room, sweeps: sweeps,
+                                   characterSync: settings.lyricsCharacterSync, rises: rises, feather: active),
             dimAlpha: dim,
             glowAlpha: glow,
             clock: clock,
