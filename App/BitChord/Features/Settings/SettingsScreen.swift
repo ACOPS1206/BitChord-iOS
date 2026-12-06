@@ -88,7 +88,7 @@ struct SettingsScreen: View {
                 if let first = groups.first { proxy.scrollTo(first.id, anchor: .top) }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.settingsSearchHint)
+        .modifier(SettingsSearchable(query: $query))
         .background { SearchFieldRedraw() }
         .navigationTitle(L10n.settings)
         .navigationBarTitleDisplayMode(.large)
@@ -586,5 +586,20 @@ private struct SettingsColophon: View {
         }
         result += AttributedString("\n~YouTube Music & Listen Together Backend")
         return result
+    }
+}
+
+/// The search field: on iOS 26 and later the system's own (Liquid Glass, placed where the system puts
+/// it); before that the drawer under the large title, always shown.
+private struct SettingsSearchable: ViewModifier {
+    @Binding var query: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.searchable(text: $query, prompt: L10n.settingsSearchHint)
+        } else {
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.settingsSearchHint)
+        }
     }
 }
