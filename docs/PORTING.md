@@ -248,6 +248,13 @@ Core features come first. Each item has: what the user can do, the source files,
   - Done: with Wi-Fi only on, downloads wait while on cellular.
   - Tests: DownloadsTests/DownloadQualityRequestTests.testEachRungAsksTheResolverForTheMatchingRequest, DownloadsTests/DownloadWiFiOnlyTests.testADownloadWaitsOnCellularAndStartsOnWifi, DownloadsTests/DownloadWiFiOnlyTests.testWifiOnlyRefusesMeteredConnectionsAndNothingElse
 
+- [x] **Offline storage (iOS only)**
+  - One page (Downloads toolbar; Home when the feed fails to load) for what is kept for playing without a connection. Offline mode: playback treats the device as offline and lyrics are served only from disk, even with a connection. Keep streamed songs: a song heard a few times (2, 3, 5 or 10 plays, each past half a minute) or liked is downloaded in the background, up to a space limit (1 to 20 GB), and the one heard longest ago goes first; only songs it downloaded itself are ever deleted, and each can be kept for good or removed from the page. Lyrics: a song-menu row saves or removes a track's lyrics (a second shelf beside the lookup cache, never pruned, refreshed in place, shown offline even if their source has been unticked since), every download also keeps a copy, and one button saves the lyrics of every song in the offline backup.
+  - Files: `Downloads/AutoKeep.swift`, `Lyrics/Repository/LyricsDiskStore.swift`, `Services/AutoKeepObserver.swift`, `Features/Downloads/OfflineSavesScreen.swift`, `Features/Collections/SongLyricsOfflineRow.swift`
+  - Done: with offline mode on and a connection present, a saved song plays with its lyrics and nothing is requested.
+  - Tests: DownloadsTests/AutoKeepTests, LyricsTests/PinnedLyricsTests, BitChordTests/OfflineSaveSettingsTests
+  - Note: Not run on a device yet. Only YouTube tracks are kept automatically (a file or a source module's track is not fetched again). A like is heard only for the track that is playing; one given from a menu counts through the plays the song gets afterwards. Offline mode does not hide or skip songs that need a connection; it changes how playback and lyrics ask, and the page lists what is on the device. Not covered: Jellyfin tracks (see the Jellyfin entry), keeping a whole playlist or album automatically.
+
 ### 2.7 Playback extras
 
 - [x] **Crossfade (0–12 s)**
