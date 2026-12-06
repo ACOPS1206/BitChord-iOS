@@ -52,8 +52,8 @@ actor MediaTagger {
     /// RIFF metadata is ignored by a good number of players.
     static let taggable: Set<String> = ["m4a", "flac"]
 
-    /// Whether a file of `ext` gets tags at all. Asked before fetching anything that exists only to
-    /// be tagged, so a `.wav` download doesn't spend lyric lookups on a field it has nowhere to put.
+    /// Whether a file of `ext` gets tags at all. The others keep their lyrics in a `.lrc` file beside
+    /// them (``DownloadStore/lyricsSidecar(for:)``) rather than inside.
     static func carriesTags(_ ext: String) -> Bool { taggable.contains(ext.lowercased()) }
 
     // MARK: Artwork

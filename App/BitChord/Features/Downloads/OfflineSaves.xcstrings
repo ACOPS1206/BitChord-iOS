@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Packs the songs downloaded here into one ZIP, albums and playlists in folders of their own, then opens the share sheet (AirDrop, Files, a computer). Needs about as much free space as the downloads take while it is made."
+            "value": "Packs the songs downloaded here into one ZIP, albums and playlists in folders of their own, each with its lyrics as an .lrc file beside it, then opens the share sheet (AirDrop, Files, a computer). Needs about as much free space as the downloads take while it is made."
           }
         }
       }

@@ -457,8 +457,8 @@ public final class DownloadManager {
         try await waitForAllowedNetwork()
         // Started before the transfer, so the lyric services are raced while the bytes move. Done
         // after it instead, every download would pay the slowest of them in dead time.
-        let wantsLyrics = MediaTagger.carriesTags(route.fileExtension)
-            && settings.syncedLyrics && !settings.lyricsSources.isEmpty
+        // A container with no field for them (an MP3) gets them beside the file, as `.lrc`.
+        let wantsLyrics = settings.syncedLyrics && !settings.lyricsSources.isEmpty
         let provider = wantsLyrics ? lyricsProvider : nil
         let timeout = configuration.lyricsTimeout
         let lyricsTask = Task { await LyricsEmbedding.fetch(provider, track: song, timeout: timeout) }
@@ -511,6 +511,9 @@ public final class DownloadManager {
             try Task.checkCancellation()
             guard isCurrent(original) else { throw CancellationError() }
             let file = try pendingFile.commit()
+            if !MediaTagger.carriesTags(route.fileExtension), let lyrics {
+                writeLyricsSidecar(lyrics, for: file)
+            }
             library.remember(asked: song, fetched: song, file: file, downloadFormat: route.downloadFormat, artworkPath: artworkPath)
             session.done(song.videoId)
             active.removeValue(forKey: song.videoId)
@@ -519,6 +522,17 @@ public final class DownloadManager {
             // A terminated process keeps its part file: the next launch resumes into it.
             if !terminated { pendingFile.abort() }
             throw error
+        }
+    }
+
+    /// `Artist - Title.lrc` beside the saved file, for the containers the taggers cannot write into.
+    /// Word-timed where the provider gave that. A failure costs the lyrics, never the download.
+    private func writeLyricsSidecar(_ lyrics: DownloadLyrics, for file: URL) {
+        let text = lyrics.enhanced ?? lyrics.plain
+        do {
+            try text.write(to: DownloadStore.lyricsSidecar(for: file), atomically: true, encoding: .utf8)
+        } catch {
+            DebugLog.w("Downloads", "could not save the lyrics beside \(file.lastPathComponent)", error: error)
         }
     }
 
