@@ -77,15 +77,17 @@ struct ArtworkDriftBackdrop: View {
 
 /// Whether the drifting backdrop is drawn at all: it is a setting, and it stands down for anything
 /// that asks the app to move or blur less, and for the legacy blobs (which are a backdrop of their
-/// own).
+/// own). Low Power Mode stops it only when the listener asked for that (`offInLowPower`).
 enum ArtworkDriftPolicy {
     static func isOn(
         enabled: Bool,
         reduceAnimation: Bool,
         reduceDynamicBlur: Bool,
-        legacyMesh: Bool
+        legacyMesh: Bool,
+        lowPowerMode: Bool = false,
+        offInLowPower: Bool = false
     ) -> Bool {
-        enabled && !reduceAnimation && !reduceDynamicBlur && !legacyMesh
+        enabled && !reduceAnimation && !reduceDynamicBlur && !legacyMesh && !(offInLowPower && lowPowerMode)
     }
 }
 

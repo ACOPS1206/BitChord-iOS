@@ -57,6 +57,7 @@ extension AppSettings {
         case fullBleedArtwork = "full_bleed_artwork"
         case legacyMeshGradient = "legacy_mesh_gradient"
         case driftingBackdrop = "drifting_backdrop"
+        case driftingBackdropOffInLowPower = "drifting_backdrop_off_in_low_power"
         case lastPlayerScreen = "last_player_screen"
 
         // Canvas

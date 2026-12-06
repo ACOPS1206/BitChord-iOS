@@ -472,7 +472,9 @@ private struct PortraitPlayer: View {
             enabled: settings.driftingBackdrop,
             reduceAnimation: reduceAnimation,
             reduceDynamicBlur: settings.reduceDynamicBlur,
-            legacyMesh: settings.legacyMeshGradient
+            legacyMesh: settings.legacyMeshGradient,
+            lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+            offInLowPower: settings.driftingBackdropOffInLowPower
         )
     }
 
