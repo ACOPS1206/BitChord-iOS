@@ -87,6 +87,32 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertFalse(region(edge).groups.contains(ArtworkBassRegion.darkKey))
     }
 
+    func testTheBlackPartSwellsOnItsOwnWhenTheCoverHasAColourToo() throws {
+        // Orange over a black strip: the region is the orange, and the black is a part of its own.
+        let wide = side * ArtworkBassRegion.fineFactor
+        var fine = [UInt8]()
+        for y in 0..<wide { for _ in 0..<wide { fine += y < wide * 3 / 5 ? [230, 120, 20, 255] : [6, 6, 8, 255] } }
+        let region = try XCTUnwrap(ArtworkBassRegion.make(from: image(fine: fine, side: wide)))
+        let dark = try XCTUnwrap(region.dark)
+        XCTAssertGreaterThan(dark.centroid.y, 0.7, "the black is the bottom of the cover")
+        XCTAssertLessThan(region.centroid.y, 0.4, "the colour region is the top")
+        XCTAssertEqual(dark.masks.count, ArtworkBassRegion.radii.count)
+        // A cover of nothing but a dark part has it as the one region.
+        let ink = try XCTUnwrap(ArtworkBassRegion.make(from: image(fine: (0..<(wide * wide)).flatMap { i -> [UInt8] in
+            i / wide >= wide * 7 / 10 ? [15, 15, 15, 255] : [225, 225, 225, 255]
+        }, side: wide)))
+        XCTAssertNil(ink.dark)
+    }
+
+    private func image(fine: [UInt8], side: Int) -> UIImage {
+        let provider = CGDataProvider(data: Data(fine) as CFData)!
+        let cg = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
+                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                         provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        return UIImage(cgImage: cg)
+    }
+
     func testAFaintStreakOfColourOnABlackCoverIsTheSecondColour() {
         // Black, white eyes and three pixels of red: black and the red, not black alone.
         let cover = pixels { x, y in

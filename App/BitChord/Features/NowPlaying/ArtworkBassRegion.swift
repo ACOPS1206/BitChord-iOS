@@ -33,6 +33,10 @@ struct ArtworkBassRegion {
     var gain: CGFloat = 1
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
+    /// The black part of a cover that also has a colour, swelled on its own and harder than the
+    /// colours: the colour copy lifts light, and a black one grown that way hardly shows. Nil for a
+    /// cover without a black part, or with nothing else.
+    var dark: Part?
 
     static let side = 20
     /// How far past the region's own pixels (in 20×20 pixels) each stage reaches.
@@ -48,16 +52,39 @@ struct ArtworkBassRegion {
         // One part of each chosen colour only: its long stretch, not every patch of it. Both parts
         // are then one region, marked 0.
         var keys = [Int](repeating: -1, count: analysis.keys.count)
+        var darkKeys = [Int](repeating: -1, count: analysis.keys.count)
         for group in analysis.groups {
-            for (index, key) in dominantPart(keys: analysis.keys, matching: group, side: side).enumerated() where key >= 0 {
-                keys[index] = 0
+            let part = dominantPart(keys: analysis.keys, matching: group, side: side)
+            // The black part of a cover that has a colour as well swells on its own (see `dark`);
+            // a cover with nothing but black swells it as the one region.
+            for (index, key) in part.enumerated() where key >= 0 {
+                if group == darkKey, analysis.groups.count > 1 {
+                    darkKeys[index] = 0
+                } else {
+                    keys[index] = 0
+                }
             }
         }
+        let colour = Self.part(of: keys), dark = Self.part(of: darkKeys)
+        guard let main = colour ?? dark else { return nil }
+        return ArtworkBassRegion(centroid: main.centroid, weight: analysis.weight,
+                                 gain: gain(for: fine, side: side * fineFactor), masks: main.masks,
+                                 dark: colour == nil ? nil : dark)
+    }
+
+    /// A chosen part of the cover: where it is and its masks at each growth stage.
+    struct Part {
+        let centroid: CGPoint
+        let masks: [UIImage]
+    }
+
+    /// The part marked 0 in `keys`, or nil when nothing is.
+    private static func part(of keys: [Int]) -> Part? {
+        guard keys.contains(0) else { return nil }
         let distances = distances(keys: keys, matching: 0, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        return ArtworkBassRegion(centroid: centroid(keys: keys, matching: 0, side: side),
-                                 weight: analysis.weight, gain: gain(for: fine, side: side * fineFactor), masks: masks)
+        return Part(centroid: centroid(keys: keys, matching: 0, side: side), masks: masks)
     }
 
     static let brightEnough = 0.35
@@ -403,6 +430,12 @@ enum ArtworkBassPulse {
     static let peakOpacity = 0.42
     /// How much bigger the region's colours grow at full swell (1 + this).
     static let growth: CGFloat = 0.24
+    /// The black part's own swell: grown further than the colours, drawn darker and more opaque
+    /// (a black patch that grows must read as black growing), with no spread beyond its own area.
+    static let darkGrowth: CGFloat = 0.4
+    static let darkBrightness = -0.3
+    static let darkOpacity = 0.75
+
     /// How much of the swell reaches parts of the backdrop away from the region (0…1).
     static let spreadFloor = 0.5
 
