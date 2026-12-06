@@ -187,12 +187,12 @@ private struct ArtworkDrift: View {
                 }
                 .frame(width: small.width, height: small.height)
                 .blur(radius: Self.blurRadius / Self.reduction)
-                .saturation(1.4)
-                .brightness(0.12)
+                .saturation(1.25)
+                .brightness(0.04)
                 .scaleEffect(Self.reduction, anchor: .topLeading)
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .clipped()
-                .opacity(ArtworkBassPulse.peakOpacity * region.weight * intensity)
+                .opacity(min(0.9, ArtworkBassPulse.peakOpacity * region.weight * region.gain) * intensity)
                 .mask {
                     Canvas { context, size in
                         // A faint floor under the region, so the swell spreads over the whole
