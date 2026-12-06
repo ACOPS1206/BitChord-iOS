@@ -24,8 +24,9 @@ private let growHeadroom: CGFloat = 4.5
 /// The sweep's leading edge fades over this rather than ending on a cut (WIPE_FEATHER; Android's
 /// is 30, Apple Music's a good deal tighter).
 private let wipeFeather: CGFloat = 18
-/// How far the bloom spreads off a letter (GLOW_RADIUS).
-private let glowRadius: CGFloat = 6
+/// How far the bloom spreads off a letter (Android's GLOW_RADIUS is 6). Apple Music's halo, read
+/// off a recording of a held word, is gone by about 4 pt from the letter.
+private let glowRadius: CGFloat = 2.5
 
 /// What the line view needs to draw one voice.
 struct LyricVoiceStyle: Equatable {
