@@ -120,4 +120,26 @@ final class ArtworkPixelsTests: XCTestCase {
         let line = solidPixels(width: 1, height: 20, argb(10, 20, 30, alpha: 40))
         XCTAssertEqual(line.boxBlurred(), line)
     }
+
+    // MARK: A dark cover is not a black screen
+
+    func testMeanLuminanceIsBlackAtZeroWhiteAtOneAndSkipsTransparentPixels() {
+        XCTAssertEqual(solidPixels(width: 2, height: 2, argb(0, 0, 0)).meanLuminance, 0, accuracy: 1e-9)
+        XCTAssertEqual(solidPixels(width: 2, height: 2, argb(255, 255, 255)).meanLuminance, 1, accuracy: 1e-9)
+        let half = ArtworkPixels(width: 2, height: 1, argb: [argb(255, 255, 255), argb(0, 0, 0, alpha: 0)])
+        XCTAssertEqual(half.meanLuminance, 1, accuracy: 1e-9, "a transparent pixel is not a black one")
+        XCTAssertEqual(ArtworkPixels(width: 0, height: 0, argb: []).meanLuminance, 0)
+    }
+
+    func testTheScrimThinsAndTheCoverLiftsOnlyForDarkCovers() {
+        XCTAssertEqual(ArtworkBlur.scrimScale(meanLuminance: 0.6), 1, accuracy: 1e-9, "a bright cover keeps the whole scrim")
+        XCTAssertEqual(ArtworkBlur.scrimScale(meanLuminance: ArtworkBlur.scrimFullAboveLuminance), 1, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBlur.scrimScale(meanLuminance: 0), ArtworkBlur.darkestScrimScale, accuracy: 1e-9)
+        XCTAssertLessThan(ArtworkBlur.scrimScale(meanLuminance: 0.06), 0.5)
+        XCTAssertEqual(ArtworkBlur.lift(meanLuminance: 0.5), 0, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBlur.lift(meanLuminance: 0), ArtworkBlur.darkestLift, accuracy: 1e-9)
+        XCTAssertGreaterThan(ArtworkBlur.lift(meanLuminance: 0.05), ArtworkBlur.lift(meanLuminance: 0.15))
+        XCTAssertEqual(ArtworkBlur.scrimStops(scale: 1), ArtworkBlur.scrimStops)
+        XCTAssertEqual(ArtworkBlur.scrimStops(scale: 0.5).last?.color.alpha ?? 0, 0.32, accuracy: 1e-9)
+    }
 }
