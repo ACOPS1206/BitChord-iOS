@@ -43,11 +43,26 @@ final class ArtworkBassRegionTests: XCTestCase {
 
     func testOneColourAloneIsNothingToSwell() {
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (200, 30, 30, 255) }, side: side))
-        // Grey with a second hue too small to count (three pixels) and one that is only a sliver of the widest.
-        let sliver = pixels { x, y in y == 0 && x < 3 ? (255, 0, 0, 255) : (80, 80, 80, 255) }
-        XCTAssertNil(ArtworkBassRegion.analyse(rgba: sliver, side: side), "no colour to speak of")
         let lopsided = pixels { x, y in y < 19 ? (200, 30, 30, 255) : x < 4 ? (30, 30, 220, 255) : (200, 30, 30, 255) }
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: lopsided, side: side), "4 blue pixels against 396 red: the balance is gone")
+    }
+
+    func testACoverWithoutColoursSwellsItsDarkPartFaintly() {
+        // Black ink on a pale page: no hue to choose, so the black is the region, at half strength.
+        let ink = pixels { x, y in y >= 14 ? (15, 15, 15, 255) : (225, 225, 225, 255) }
+        let analysis = region(ink)
+        XCTAssertEqual(analysis.key, ArtworkBassRegion.darkKey)
+        XCTAssertEqual(analysis.count, 120)
+        XCTAssertEqual(analysis.weight, ArtworkBassRegion.darkWeight)
+        XCTAssertEqual(analysis.keys[19 * side], ArtworkBassRegion.darkKey)
+        XCTAssertEqual(analysis.keys[0], -1)
+        // A colour, when there are two, is still chosen over the dark and at full strength.
+        let coloured = pixels { _, y in y < 16 ? (200, 30, 30, 255) : (30, 30, 220, 255) }
+        XCTAssertEqual(region(coloured).weight, 1)
+        // A flat grey has no dark part; a handful of dark pixels is not a part.
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (90, 90, 90, 255) }, side: side))
+        let speck = pixels { x, y in y == 0 && x < 5 ? (10, 10, 10, 255) : (200, 200, 200, 255) }
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: speck, side: side), "five dark pixels")
     }
 
     func testTheRunnerUpNeedsAFairShareOfTheWidestAreas() {
@@ -56,7 +71,8 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(region(enough).count, 300)
         // 300 red, 20 blue (0.067 of red): not.
         let short = pixels { x, y in y < 15 ? (200, 30, 30, 255) : y < 16 ? (30, 30, 220, 255) : (60, 60, 60, 255) }
-        XCTAssertNil(ArtworkBassRegion.analyse(rgba: short, side: side))
+        XCTAssertEqual(ArtworkBassRegion.analyse(rgba: short, side: side)?.weight, ArtworkBassRegion.darkWeight,
+                       "too little blue to be a second colour: the dark part is swelled instead")
     }
 
     func testRedsEitherSideOfTheWrapAreOneHue() {
