@@ -81,9 +81,9 @@ final class BassOnsetDetectorTests: XCTestCase {
 
     func testBeatsAreSeparatedByTheirRest() {
         let tooSoon = CountingClock()
-        run(silence(seconds: 0.2) + kick(seconds: 0.06) + silence(seconds: 0.04) + kick(seconds: 0.06) + silence(seconds: 0.2),
+        run(silence(seconds: 0.2) + kick(seconds: 0.06) + silence(seconds: 0.01) + kick(seconds: 0.06) + silence(seconds: 0.2),
             through: detector(tooSoon))
-        XCTAssertEqual(tooSoon.count, 1, "a second thump within 200 ms is the same beat")
+        XCTAssertEqual(tooSoon.count, 1, "a second thump 70 ms after the first is the same beat")
 
         let apart = CountingClock()
         run(silence(seconds: 0.2) + kick(seconds: 0.1) + silence(seconds: 0.4) + kick(seconds: 0.1) + silence(seconds: 0.2),

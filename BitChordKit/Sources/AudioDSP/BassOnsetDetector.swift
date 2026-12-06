@@ -12,7 +12,7 @@ import Dispatch
 /// passes). Its power is averaged over 25 ms windows, and a window is a beat when it is clearly
 /// above a slowly following average of the recent ones, is still rising from the window before,
 /// and is a fair share of the whole signal's power (so a quiet rumble under a loud, bass-less
-/// passage is not one). A beat then rests for eight windows (200 ms) before the next can count.
+/// passage is not one). A beat then rests for four windows (100 ms) before the next can count.
 ///
 /// Off by default: while off, `process` returns before it reads a sample. Turn it on only while
 /// something on screen is drawing the beat.
@@ -46,7 +46,7 @@ public final class BassOnsetDetector: FloatAudioProcessor, @unchecked Sendable {
     /// The band the beat is heard in.
     public static let bandHz: ClosedRange<Double> = 42...175
     /// Windows a beat rests for before the next can count.
-    static let cooldownWindows = 8
+    static let cooldownWindows = 4
 
     public init(clock: @escaping Clock = BassOnsetDetector.uptimeMilliseconds) {
         self.clock = clock
