@@ -288,6 +288,62 @@ final class JellyfinClientTests: XCTestCase {
         XCTAssertEqual(queryValue(head, "static"), "true", "the original file is asked for, not a transcode")
     }
 
+    func testADownloadStreamCarriesTheSignInInItsHeadersAndNeverInTheAddress() async throws {
+        registerSignIn(token: "secret-token")
+        stub.register(host: "jf.example.com", path: "/Audio/t1/stream", method: "HEAD") { _ in
+            .data(Data(), status: 200, headers: ["Content-Length": "5000", "Content-Type": "audio/flac"])
+        }
+        let stream = try await makeClient().downloadStream(itemId: "t1", credentials: credentials)
+        XCTAssertEqual(stream.url.absoluteString, "https://jf.example.com/Audio/t1/stream?static=true")
+        XCTAssertFalse(stream.url.absoluteString.contains("secret-token"))
+        XCTAssertEqual(stream.origin, .networkShare)
+        XCTAssertEqual(stream.mimeType, "audio/flac")
+        XCTAssertEqual(stream.format.codec, "flac")
+        XCTAssertEqual(stream.contentLength, 5000)
+        let header = try XCTUnwrap(stream.headers["Authorization"])
+        XCTAssertTrue(header.hasPrefix("MediaBrowser "))
+        XCTAssertTrue(header.contains("Token=\"secret-token\""))
+    }
+
+    func testAnMp3IsLeftForTheDownloaderToSniffRatherThanLabelledHere() async throws {
+        registerSignIn()
+        stub.register(host: "jf.example.com", path: "/Audio/t2/stream", method: "HEAD") { _ in
+            .data(Data(), status: 200, headers: ["Content-Length": "300", "Content-Type": "audio/mpeg"])
+        }
+        let stream = try await makeClient().downloadStream(itemId: "t2", credentials: credentials)
+        XCTAssertNil(stream.format.codec)
+        XCTAssertEqual(stream.mimeType, "audio/mpeg")
+    }
+
+    func testTheDownloadResolverTakesJellyfinTracksAndPassesEverythingElseOn() async throws {
+        registerSignIn()
+        stub.register(host: "jf.example.com", path: "/Audio/t1/stream", method: "HEAD") { _ in
+            .data(Data(), status: 200, headers: ["Content-Length": "10", "Content-Type": "audio/flac"])
+        }
+        struct Other: StreamResolving {
+            func resolveStream(for song: Song, request: StreamRequest) async throws -> ResolvedStream {
+                ResolvedStream(url: URL(string: "https://example.com/\(song.videoId)")!, origin: .youtube)
+            }
+        }
+        let credentials = self.credentials
+        let resolver = JellyfinDownloadResolver(credentials: { credentials }, client: makeClient(), fallback: Other())
+        let request = StreamRequest(tier: .lossless)
+
+        let jellyfin = try await resolver.resolveStream(for: Song(videoId: JellyfinConfig.idFor(itemId: "t1"), title: "T", artist: "A"), request: request)
+        XCTAssertEqual(jellyfin.origin, .networkShare)
+
+        let youTube = try await resolver.resolveStream(for: Song(videoId: "dQw4w9WgXcQ", title: "T", artist: "A"), request: request)
+        XCTAssertEqual(youTube.url.absoluteString, "https://example.com/dQw4w9WgXcQ")
+
+        let unset = JellyfinDownloadResolver(credentials: { nil }, client: makeClient(), fallback: Other())
+        do {
+            _ = try await unset.resolveStream(for: Song(videoId: JellyfinConfig.idFor(itemId: "t1"), title: "T", artist: "A"), request: request)
+            XCTFail("a track of a server that is not set up cannot be resolved")
+        } catch {
+            XCTAssertTrue(error is JellyfinError)
+        }
+    }
+
     func testContentInfoFallsBackToAOneByteRangeWhenHeadIsRefused() async throws {
         registerSignIn()
         stub.register(host: "jf.example.com", path: "/Audio/t1/stream", method: "HEAD") { _ in .status(405) }

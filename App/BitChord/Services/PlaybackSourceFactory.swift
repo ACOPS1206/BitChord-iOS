@@ -1,6 +1,7 @@
 import AudioCache
 import AVFoundation
 import BitChordCore
+import NetworkLibrary
 import Playback
 import PlaybackPolicy
 import Sources
@@ -273,6 +274,11 @@ final class PlaybackSourceFactory {
     func source(for song: Song) -> PlayableItem.Source {
         if let local = Self.localFileURL(of: song) {
             return .file(local)
+        }
+        // A Jellyfin track saved on this device plays from the file: from the server it would not
+        // play at all with no connection, which is what saving it was for.
+        if JellyfinConfig.isJellyfinId(song.videoId), let saved = savedFile(song) {
+            return .file(saved.url)
         }
         if let remote = networkSource(song) {
             guard let cache else { return .asset { throw PlaybackSourceError.missingLocalFile(URL(fileURLWithPath: song.videoId)) } }
