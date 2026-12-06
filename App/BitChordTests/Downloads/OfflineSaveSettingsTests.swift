@@ -28,7 +28,6 @@ final class OfflineSaveSettingsTests: XCTestCase {
         XCTAssertFalse(settings.offlineMode)
         XCTAssertFalse(settings.autoKeep)
         XCTAssertEqual(settings.rules, AutoKeepRules(isOn: false, capBytes: 2 * AutoKeepRules.gigabyte, playsToKeep: 3, keepsLikedAtOnce: true))
-        XCTAssertTrue(settings.saveLyricsWithDownloads)
     }
 
     func testTheOfflineSwitchReachesTheFlagAndSurvivesARelaunch() {
@@ -57,6 +56,5 @@ final class OfflineSaveSettingsTests: XCTestCase {
         LanguageBundle.override = "en"
         XCTAssertEqual(OfflineText.title, "Offline storage")
         XCTAssertEqual(OfflineText.format("auto_keep_plays_value", 3), "3 plays")
-        XCTAssertEqual(OfflineText.format("lyrics_for_backup_progress", 2, 9), "Saving 2 of 9…")
     }
 }

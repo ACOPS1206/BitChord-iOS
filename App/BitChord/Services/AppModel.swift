@@ -124,12 +124,10 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var currentCanvas = CurrentTrackCanvas(app: self)
 
     /// Lyrics for a download's tags.
-    @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings, offlineSaves] song in
+    @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
         let preferences = await MainActor.run { LyricsPreferences(settings: settings) }
         let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName, durationMs: song.durationMillis)
         guard let result = await lyrics.lyrics(for: track, preferences: preferences, onEvent: { _ in }) else { return nil }
-        // A copy beside the one written into the file, so the lyrics outlive a replaced download.
-        if await MainActor.run(body: { offlineSaves.saveLyricsWithDownloads }) { lyrics.pinLyrics(result, for: track) }
         return DownloadLyrics(plain: LRCFormat.lrc(from: result.lines), enhanced: result.isWordSynced ? LRCFormat.enhancedLRC(from: result.lines) : nil)
     }
 

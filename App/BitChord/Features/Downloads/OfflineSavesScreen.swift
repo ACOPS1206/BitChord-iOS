@@ -1,30 +1,20 @@
 import BitChordCore
 import Downloads
-import Lyrics
 import SwiftUI
 
 /// Offline storage (iOS only): everything kept on this device so it plays with no connection, in
-/// one place. The offline switch; what is on disk (downloads, songs kept automatically, saved
-/// lyrics); the rules for keeping streamed songs on their own; and the lists to prune them.
+/// one place. The offline switch; what is on disk (downloads and the songs kept automatically);
+/// the rules for keeping streamed songs on their own; and the list to prune them.
 struct OfflineSavesScreen: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppSettings.self) private var appSettings
 
     @State private var usage: DownloadStorageUsage?
     @State private var kept: [AutoKeepLedger.Kept] = []
     @State private var keptBytes: Int64 = 0
-    @State private var lyrics: [LyricsDiskStore.PinnedLyrics] = []
-    @State private var backupRun = BackupRun.idle
     @State private var confirming: Confirmation?
 
-    private enum BackupRun: Equatable {
-        case idle
-        case running(done: Int, total: Int)
-        case finished(saved: Int, missing: Int)
-    }
-
     private enum Confirmation: Identifiable {
-        case deleteKept, deleteLyrics
+        case deleteKept
         var id: Self { self }
     }
 
@@ -43,7 +33,6 @@ struct OfflineSavesScreen: View {
                     model.router.open(.downloads)
                 }
                 storageRow(OfflineText.tr("auto_kept_row"), count: kept.count, bytes: keptBytes, action: nil)
-                storageRow(OfflineText.tr("saved_lyrics_row"), count: lyrics.count, bytes: Int64(lyrics.reduce(0) { $0 + $1.bytes }), action: nil)
                 storageRow(DownloadsText.offlineBackup, count: nil, bytes: nil) { model.router.open(.offlineBackup) }
                 if let free = usage?.availableBytes {
                     LabeledContent(OfflineText.tr("free_space"), value: DownloadStorageUsage.formatted(free))
@@ -68,25 +57,6 @@ struct OfflineSavesScreen: View {
                 Text(OfflineText.tr("auto_keep_footer"))
             }
 
-            Section {
-                Toggle(OfflineText.tr("lyrics_with_downloads"), isOn: $saves.saveLyricsWithDownloads)
-                Button(action: saveLyricsForBackup) {
-                    HStack {
-                        Text(OfflineText.tr("lyrics_for_backup"))
-                        Spacer()
-                        if case .running = backupRun { ProgressView() }
-                    }
-                }
-                .disabled(backupRunning)
-                if let status = backupStatus {
-                    Text(status).font(.footnote).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(OfflineText.tr("lyrics_section"))
-            } footer: {
-                Text(OfflineText.tr("lyrics_with_downloads_footer"))
-            }
-
             if !kept.isEmpty {
                 Section(OfflineText.tr("kept_list_header")) {
                     ForEach(kept) { entry in
@@ -109,24 +79,6 @@ struct OfflineSavesScreen: View {
                     Button(OfflineText.tr("delete_all_kept"), role: .destructive) { confirming = .deleteKept }
                 }
             }
-
-            if !lyrics.isEmpty {
-                Section(OfflineText.tr("lyrics_list_header")) {
-                    ForEach(lyrics) { entry in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.title.isEmpty ? entry.videoId : entry.title).lineLimit(1)
-                            Text(entry.artist).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                model.lyrics.unpinLyrics(entry.videoId)
-                                reload()
-                            } label: { Text(OfflineText.tr("remove")) }
-                        }
-                    }
-                    Button(OfflineText.tr("delete_all_lyrics"), role: .destructive) { confirming = .deleteLyrics }
-                }
-            }
         }
         .collectionsListBottomInset()
         .navigationTitle(OfflineText.title)
@@ -137,7 +89,6 @@ struct OfflineSavesScreen: View {
             Button(L10n.delete, role: .destructive) {
                 switch confirming {
                 case .deleteKept: model.autoKeeper.discardAll()
-                case .deleteLyrics: model.lyrics.unpinAllLyrics()
                 case nil: break
                 }
                 confirming = nil
@@ -170,7 +121,6 @@ struct OfflineSavesScreen: View {
     private var confirmationTitle: String {
         switch confirming {
         case .deleteKept: return OfflineText.tr("delete_all_kept")
-        case .deleteLyrics: return OfflineText.tr("delete_all_lyrics")
         case nil: return ""
         }
     }
@@ -181,40 +131,5 @@ struct OfflineSavesScreen: View {
         usage = model.downloadLibrary.storageUsage()
         kept = model.autoKeeper.kept
         keptBytes = model.autoKeeper.keptBytes()
-        lyrics = model.lyrics.pinnedLyrics()
-    }
-
-    private var backupRunning: Bool {
-        if case .running = backupRun { return true }
-        return false
-    }
-
-    private var backupStatus: String? {
-        switch backupRun {
-        case .idle: return nil
-        case .running(let done, let total): return OfflineText.format("lyrics_for_backup_progress", done, total)
-        case .finished(let saved, let missing): return OfflineText.format("lyrics_for_backup_done", saved, missing)
-        }
-    }
-
-    /// Looks up and keeps the lyrics of every song the offline backup holds whole, so they play
-    /// with their words with no connection.
-    private func saveLyricsForBackup() {
-        let preferences = LyricsPreferences(settings: appSettings)
-        Task {
-            let songs = await model.offlineBackup.songs()
-            var saved = 0
-            var missing = 0
-            backupRun = .running(done: 0, total: songs.count)
-            for (index, song) in songs.enumerated() {
-                if Task.isCancelled { break }
-                let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName,
-                                        durationMs: song.durationMillis)
-                if case .saved = await model.lyrics.pinLyrics(for: track, preferences: preferences) { saved += 1 } else { missing += 1 }
-                backupRun = .running(done: index + 1, total: songs.count)
-            }
-            backupRun = .finished(saved: saved, missing: missing)
-            reload()
-        }
     }
 }

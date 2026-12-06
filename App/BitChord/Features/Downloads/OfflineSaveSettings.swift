@@ -44,7 +44,6 @@ final class OfflineSaveSettings {
         static let capGB = "offline_auto_keep_cap_gb"
         static let plays = "offline_auto_keep_plays"
         static let liked = "offline_auto_keep_liked"
-        static let lyricsWithDownloads = "offline_lyrics_with_downloads"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -62,8 +61,6 @@ final class OfflineSaveSettings {
     var autoKeepCapGB: Int { didSet { defaults.set(autoKeepCapGB, forKey: Key.capGB) } }
     var autoKeepPlays: Int { didSet { defaults.set(autoKeepPlays, forKey: Key.plays) } }
     var autoKeepLiked: Bool { didSet { defaults.set(autoKeepLiked, forKey: Key.liked) } }
-    /// Keep a copy of a download's lyrics beside the lyrics already written into its file.
-    var saveLyricsWithDownloads: Bool { didSet { defaults.set(saveLyricsWithDownloads, forKey: Key.lyricsWithDownloads) } }
 
     init(flag: OfflineModeFlag, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -73,7 +70,6 @@ final class OfflineSaveSettings {
         autoKeepCapGB = defaults.object(forKey: Key.capGB) as? Int ?? 2
         autoKeepPlays = defaults.object(forKey: Key.plays) as? Int ?? 3
         autoKeepLiked = defaults.object(forKey: Key.liked) as? Bool ?? true
-        saveLyricsWithDownloads = defaults.object(forKey: Key.lyricsWithDownloads) as? Bool ?? true
     }
 
     /// What the keeper is told.

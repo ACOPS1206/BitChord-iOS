@@ -54,7 +54,7 @@ public final class LyricsRepository: Sendable {
     /// Where found lyrics are kept for a track with no connection; nil keeps nothing.
     private let store: LyricsDiskStore?
     private let recordings = LyricsISRCMemory(capacity: 100)
-    /// Whether to leave the network alone and serve only what is saved (the app's offline mode).
+    /// Whether to leave the network alone and serve only what is on disk (the app's offline mode).
     private let isOffline: @Sendable () -> Bool
 
     /// - Parameters:
@@ -114,7 +114,7 @@ public final class LyricsRepository: Sendable {
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
     ) async -> LyricsResult? {
         setPaxSenixAPIKey(preferences.paxSenixAPIKey)
-        // Offline mode asks nobody: what was saved, or nothing.
+        // Offline mode asks nobody: what was found before, or nothing.
         if isOffline() { return await saved(for: track, preferences: preferences, onEvent: onEvent) }
         let found = await lyrics(
             for: track,
@@ -132,189 +132,16 @@ public final class LyricsRepository: Sendable {
     }
 
     /// What is on disk for `track`. Only from a source that is still switched on, and reported the
-    /// way a live answer is, so the provider picker shows the row the panel credits. Lyrics
-    /// somebody saved on purpose show even if their source has been unticked since: they were asked
-    /// for by name. Switched off altogether, nothing shows.
+    /// way a live answer is, so the provider picker shows the row the panel credits.
     private func saved(
         for track: LyricsTrack,
         preferences: LyricsPreferences,
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)?
     ) async -> LyricsResult? {
         guard !Task.isCancelled, preferences.syncedLyricsEnabled, let saved = store?.load(track.videoId),
-              preferences.activeSources.contains(saved.source) || store?.isPinned(track.videoId) == true else { return nil }
+              preferences.activeSources.contains(saved.source) else { return nil }
         await onEvent?(.finished(saved.source, saved))
         return saved
-    }
-
-    // MARK: Saved for offline
-
-    /// What asking to keep a track's lyrics came to.
-    public enum PinOutcome: Sendable, Equatable {
-        /// Kept, from this source.
-        case saved(LyricsSource)
-        /// No source had lyrics for it (or there was no connection and none were saved).
-        case notFound
-        /// This repository has nowhere to keep them (no disk store), or lyrics are switched off.
-        case unavailable
-    }
-
-    /// Looks `track`'s lyrics up under the user's settings and keeps what is found until
-    /// ``unpinLyrics(_:)``. A track already kept is looked up again, so its lines are refreshed
-    /// when there is a connection and left as they were when there is not.
-    public func pinLyrics(for track: LyricsTrack, preferences: LyricsPreferences) async -> PinOutcome {
-        guard let store, preferences.syncedLyricsEnabled, !preferences.activeSources.isEmpty else { return .unavailable }
-        guard let found = await lyrics(for: track, preferences: preferences), !Task.isCancelled else { return .notFound }
-        return store.pin(found, videoId: track.videoId, title: track.title, artist: track.artist) ? .saved(found.source) : .unavailable
-    }
-
-    /// Keeps lyrics already in hand (a download just fetched them), without asking anyone again.
-    @discardableResult
-    public func pinLyrics(_ result: LyricsResult, for track: LyricsTrack) -> Bool {
-        store?.pin(result, videoId: track.videoId, title: track.title, artist: track.artist) ?? false
-    }
-
-    public func unpinLyrics(_ videoId: String) { store?.unpin(videoId) }
-    public func unpinAllLyrics() { store?.unpinAll() }
-    public func isLyricsPinned(_ videoId: String) -> Bool { store?.isPinned(videoId) ?? false }
-    /// The lyrics kept for offline, newest first.
-    public func pinnedLyrics() -> [LyricsDiskStore.PinnedLyrics] { store?.pinned() ?? [] }
-
-    /// Lyrics for `track`.
-    ///
-    /// `sources` is the user's pick; anything not in it is not contacted at all, and an
-    /// empty set means no lyrics. `order` is tried first-to-last; a source missing from it
-    /// falls in after everything named, in `LyricsSource`'s own order.
-    ///
-    /// `prioritizeSyllableSync` decides what happens once *something* has come back: off,
-    /// the highest-priority source's own answer is taken as-is, word-synced or not. On, a
-    /// merely line-synced answer is kept only as a fallback, and the search keeps going
-    /// through the rest of `order` for a word-synced one.
-    ///
-    /// `onEvent` is awaited from each provider's own task — `.started` before it asks,
-    /// `.finished` with its answer (nil for a genuine miss) before that answer is used, and
-    /// `.cancelled` when it lost the race mid-flight. Every event is delivered before this
-    /// returns, as Android's `coroutineScope` guaranteed.
-    public func lyrics(
-        for track: LyricsTrack,
-        sources: Set<LyricsSource>,
-        order: [LyricsSource] = LyricsSource.allCases,
-        prioritizeSyllableSync: Bool = false,
-        onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
-    ) async -> LyricsResult? {
-        let sequence = order.filter { sources.contains($0) } + LyricsSource.allCases.filter { sources.contains($0) && !order.contains($0) }
-        if sequence.isEmpty { return nil }
-
-        // Every source but SimpMusic is asked for a name, and YouTube's is not the name
-        // anyone catalogued. Cleaned once, here, rather than by whichever source thought to.
-        var request = LyricsProviderRequest(
-            videoId: track.videoId,
-            title: track.title.forLyricsSearch,
-            artist: track.artist.artistForLyricsSearch,
-            durationMs: track.durationMs,
-            album: track.album
-        )
-
-        // Settled before anyone is asked for words. What the caller knows beats what we
-        // worked out last time, and both beat asking again.
-        let known = track.isrc.flatMap { $0.kIsBlank ? nil : $0 } ?? recordings[track.videoId]
-        if let known {
-            request.isrc = known
-        } else if sequence.contains(.biniLyrics), let identifier {
-            let identifyRequest = request
-            let identified = try? await withLyricsDeadline(Self.identifyTimeout) {
-                try await identifier.identify(identifyRequest)
-            }
-            if let identified = identified ?? nil, !identified.kIsBlank {
-                recordings[track.videoId] = identified
-                request.isrc = identified
-            }
-        }
-
-        let bag = LyricsTaskBag()
-        let started = request
-        let launch: @Sendable (LyricsSource) -> Task<LyricsResult?, Never> = { [self] source in
-            Task { await self.attempt(source, request: started, onEvent: onEvent) }
-        }
-        // Genius is a plain text web scraper. To preserve bandwidth and avoid rate limits, it
-        // starts lazily and is only contacted if every higher-priority source missed.
-        for source in sequence where source != .genius {
-            bag.insert(source, launch(source))
-        }
-
-        return await withTaskCancellationHandler {
-            var lineSynced: LyricsResult?
-            var winner: LyricsResult?
-            for source in sequence {
-                if Task.isCancelled { break }
-                // Already holding a line-synced (or plain) answer: Genius has nothing to add.
-                if lineSynced != nil && source == .genius { continue }
-                let task = bag.task(for: source) ?? bag.insert(source, launch(source))
-                guard let found = await task.value else { continue }
-                if found.isWordSynced {
-                    winner = found
-                    break
-                }
-                if !prioritizeSyllableSync && found.isTimed {
-                    winner = found
-                    break
-                }
-                // A plain answer held as the fallback gives way to a timed one behind it.
-                if lineSynced == nil || (found.isTimed && lineSynced?.isTimed == false) { lineSynced = found }
-            }
-            // Whoever lost the race is no longer worth waiting on — but is waited for, so
-            // their cancellation is reported before this returns.
-            await bag.cancelAndDrain()
-            return winner ?? lineSynced
-        } onCancel: {
-            bag.cancelAll()
-        }
-    }
-
-    /// One provider's attempt, reported as it goes.
-    private func attempt(
-        _ source: LyricsSource,
-        request: LyricsProviderRequest,
-        onEvent: (@Sendable (LyricsProviderEvent) async -> Void)?
-    ) async -> LyricsResult? {
-        await onEvent?(.started(source))
-        guard let provider = providers[source] else {
-            await onEvent?(.finished(source, nil))
-            return nil
-        }
-        do {
-            let answer = try await provider.lyrics(for: request)
-            // A cancelled request surfaces as a miss from the HTTP layer; tell the two apart.
-            if Task.isCancelled {
-                await onEvent?(.cancelled(source))
-                return nil
-            }
-            if let isrc = answer?.isrc { recordings[request.videoId] = isrc }
-            let found = answer.map { Self.result(source, $0.lines) }
-            lyricsLog.debug("\(source.rawValue, privacy: .public): \(found.map { "\($0.lines.count) lines, word-synced \($0.isWordSynced)" } ?? "miss", privacy: .public)")
-            await onEvent?(.finished(source, found))
-            return found
-        } catch {
-            if Task.isCancelled || error is CancellationError {
-                await onEvent?(.cancelled(source))
-            } else {
-                lyricsLog.debug("\(source.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-                await onEvent?(.finished(source, nil))
-            }
-            return nil
-        }
-    }
-
-    /// Whichever source won, its lines get the same last pass: the answering vocal split
-    /// off the lead so it can be drawn under it. Done here rather than in each parser
-    /// because most write it as a bracket and only TTML knows it structurally —
-    /// `withBackgroundVocals` leaves that one's own split alone.
-    static func result(_ source: LyricsSource, _ lines: [LyricLine]) -> LyricsResult {
-        LyricsResult(source: source, lines: lines.withBackgroundVocals())
-    }
-
-    /// The recording remembered for a video id, if any lookup has worked it out.
-    public func rememberedISRC(forVideoId videoId: String) -> String? {
-        recordings[videoId]
     }
 }
 
