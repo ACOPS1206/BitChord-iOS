@@ -191,6 +191,8 @@ struct RouteDestination: View {
             HistoryScreen()
         case .offlineBackup:
             OfflineBackupScreen()
+        case .offlineSaves:
+            OfflineSavesScreen()
         case .folder(let folder):
             DownloadsScreen(folder: folder)
         case .networkLibrary(let kind):
