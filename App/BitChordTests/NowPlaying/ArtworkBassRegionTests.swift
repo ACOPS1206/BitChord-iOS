@@ -97,6 +97,7 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertGreaterThan(dark.centroid.y, 0.7, "the black is the bottom of the cover")
         XCTAssertLessThan(region.centroid.y, 0.4, "the colour region is the top")
         XCTAssertEqual(dark.masks.count, ArtworkBassRegion.radii.count)
+        XCTAssertEqual(dark.share, 0.4, accuracy: 0.1, "the bottom two fifths")
         // A cover of nothing but a dark part has it as the one region.
         let ink = try XCTUnwrap(ArtworkBassRegion.make(from: image(fine: (0..<(wide * wide)).flatMap { i -> [UInt8] in
             i / wide >= wide * 7 / 10 ? [15, 15, 15, 255] : [225, 225, 225, 255]
@@ -325,5 +326,13 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(full.lower, 4)
         XCTAssertEqual(full.upper, 4, "never past the last mask")
         XCTAssertEqual(ArtworkBassPulse.stages(intensity: 2, count: 5).upper, 4)
+    }
+
+    func testTheBlackSwellFadesOutAsTheBlackTakesOverTheCover() {
+        XCTAssertEqual(ArtworkBassPulse.darkOpacity(share: 0), ArtworkBassPulse.darkOpacity, accuracy: 1e-9)
+        XCTAssertLessThan(ArtworkBassPulse.darkOpacity(share: 0.3), ArtworkBassPulse.darkOpacity(share: 0.1))
+        XCTAssertLessThan(ArtworkBassPulse.darkOpacity(share: 0.7), 0.1, "a mostly black cover must not dip with every beat")
+        XCTAssertEqual(ArtworkBassPulse.darkOpacity(share: 1), 0, accuracy: 1e-9)
+        XCTAssertEqual(ArtworkBassPulse.darkOpacity(share: -1), ArtworkBassPulse.darkOpacity, accuracy: 1e-9)
     }
 }

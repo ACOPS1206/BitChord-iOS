@@ -76,6 +76,8 @@ struct ArtworkBassRegion {
     struct Part {
         let centroid: CGPoint
         let masks: [UIImage]
+        /// The part's share of the cover's cells, 0…1.
+        let share: CGFloat
     }
 
     /// The part marked 0 in `keys`, or nil when nothing is.
@@ -84,7 +86,8 @@ struct ArtworkBassRegion {
         let distances = distances(keys: keys, matching: 0, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        return Part(centroid: centroid(keys: keys, matching: 0, side: side), masks: masks)
+        let share = CGFloat(keys.filter { $0 == 0 }.count) / CGFloat(max(keys.count, 1))
+        return Part(centroid: centroid(keys: keys, matching: 0, side: side), masks: masks, share: share)
     }
 
     static let brightEnough = 0.35
@@ -434,7 +437,18 @@ enum ArtworkBassPulse {
     /// (a black patch that grows must read as black growing), with no spread beyond its own area.
     static let darkGrowth: CGFloat = 0.4
     static let darkBrightness = -0.3
-    static let darkOpacity = 0.75
+    /// At most this opaque, for a black part that is a sliver of the cover.
+    static let darkOpacity = 0.5
+    /// The least the black swell keeps, however much of the cover is black.
+    static let darkOpacityFloor = 0.1
+
+    /// The black swell's opacity for a black part covering `share` of the cover. The wider the
+    /// black, the more of the screen one beat would darken, and a cover that is mostly black had
+    /// the whole backdrop dip with every beat: the swell fades out as the black takes over.
+    static func darkOpacity(share: CGFloat) -> Double {
+        let open = 1 - Double(min(max(share, 0), 1))
+        return max(darkOpacityFloor * open, darkOpacity * open * open)
+    }
 
     /// How much of the swell reaches parts of the backdrop away from the region (0…1).
     static let spreadFloor = 0.5

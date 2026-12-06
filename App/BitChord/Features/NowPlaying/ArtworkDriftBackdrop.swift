@@ -165,7 +165,7 @@ private struct ArtworkDrift: View {
                     if let dark = region.dark {
                         swell(masks: dark.masks, centroid: dark.centroid, intensity: intensity, small: small, full: full, time: time,
                               growth: ArtworkBassPulse.darkGrowth, brightness: ArtworkBassPulse.darkBrightness,
-                              opacity: ArtworkBassPulse.darkOpacity, floor: 0)
+                              opacity: ArtworkBassPulse.darkOpacity(share: dark.share), floor: 0)
                     }
                 }
             }
