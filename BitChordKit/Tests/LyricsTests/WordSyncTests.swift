@@ -419,6 +419,31 @@ final class WordSyncTests: XCTestCase {
         XCTAssertFalse(line.isLifted(3_200))
     }
 
+    func testWithLetterSyncEachLetterRisesAsTheSingerReachesIt() {
+        // One word, "abcd", sung over 800 ms: a letter every 200 ms, each climbing over 600 ms.
+        let word = LyricLine(timeMs: 0, text: "abcd", words: [LyricWord(startMs: 1_000, endMs: 1_800, text: "abcd")])
+        XCTAssertEqual(word.charLift(0, 1_000), 0, accuracy: 0.001)
+        XCTAssertGreaterThan(word.charLift(0, 1_200), 0)
+        XCTAssertEqual(word.charLift(0, 1_600), 1, accuracy: 0.001, "up the whole rise after its start")
+        XCTAssertEqual(word.charLift(3, 1_500), 0, accuracy: 0.001, "the last letter has not been reached")
+        XCTAssertGreaterThan(word.charLift(3, 1_700), 0)
+        XCTAssertGreaterThan(word.charLift(0, 1_300), word.charLift(1, 1_300), "earlier letters are further up")
+        XCTAssertGreaterThan(word.charLift(1, 1_300), word.charLift(2, 1_300))
+        // Down together, as the words are.
+        XCTAssertEqual(word.charLift(0, 2_150), 0.5, accuracy: 0.001)
+        XCTAssertEqual(word.charLift(3, 2_150), 0.5, accuracy: 0.001)
+        XCTAssertEqual(word.charLift(0, 2_500), 0, accuracy: 0.001)
+        XCTAssertEqual(word.charLift(0, 5_000), 0)
+    }
+
+    func testASpaceRisesWithTheWordBeforeIt() {
+        let two = LyricLine(timeMs: 0, text: "ab cd", words: [
+            LyricWord(startMs: 0, endMs: 400, text: "ab"), LyricWord(startMs: 1_000, endMs: 1_400, text: "cd")])
+        XCTAssertGreaterThan(two.charLift(2, 450), 0, "from the end of ab")
+        XCTAssertEqual(two.charLift(3, 900), 0, accuracy: 0.001, "c not yet sung")
+        XCTAssertGreaterThan(two.charLift(3, 1_100), 0)
+    }
+
     // MARK: Words held long enough to animate letter by letter
 
     private func held(_ text: String, _ heldMs: Int) -> LyricLine {

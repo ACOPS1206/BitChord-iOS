@@ -148,6 +148,37 @@ public struct LyricLine: Sendable {
         return lyricSmooth(min(rising, falling))
     }
 
+    /// How far the letter at `char` (a UTF-16 offset into `text`) has lifted, 0…1: `wordLift` one
+    /// letter at a time, for the highlight that moves letter by letter. The letter starts as the
+    /// singer reaches it (its place along its word's own time), climbs over a few letters' worth of
+    /// time (a quarter of a second at the least, a rise's time at the most) and stays risen until the
+    /// line comes down together, as every word does.
+    public func charLift(_ char: Int, _ positionMs: Int) -> Float {
+        guard let last = words.last, let timing = charTiming(char) else { return 0 }
+        let rising = kClamp(Float(positionMs - timing.startMs) / timing.riseMs, 0, 1)
+        let falling = kClamp(1 - Float(positionMs - last.endMs) / lyricRiseMs, 0, 1)
+        return lyricSmooth(min(rising, falling))
+    }
+
+    /// When the singer reaches `char` and how long its rise takes. A space belongs to the word before it.
+    private func charTiming(_ char: Int) -> (startMs: Int, riseMs: Float)? {
+        let spans = wordSpans
+        for (index, span) in spans.enumerated() {
+            guard let word = words.kGet(index) else { break }
+            if char < span.lowerBound {
+                return (words.kGet(index - 1)?.endMs ?? word.startMs, 250)
+            }
+            if span.contains(char) {
+                let length = max(span.count, 1)
+                let each = Float(max(word.endMs - word.startMs, 1)) / Float(length)
+                let start = word.startMs + Int(each * Float(char - span.lowerBound))
+                return (start, kClamp(each * 3, 250, lyricRiseMs))
+            }
+        }
+        guard let last = words.last else { return nil }
+        return (last.endMs, 250)
+    }
+
     /// Whether anything actually told us when the singing stops, rather than only when it
     /// starts. Word timings carry it, and so does a provider that stamps the line's own end.
     ///
