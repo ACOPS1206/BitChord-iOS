@@ -1,6 +1,7 @@
 import BitChordCore
 import Downloads
 import InnerTube
+import PlaybackQueue
 import Replay
 import SwiftUI
 
