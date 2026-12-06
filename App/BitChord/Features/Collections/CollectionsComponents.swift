@@ -169,6 +169,11 @@ struct LibraryShelfCard: View {
             FolderTile(colors: [Color(argb: 0xFF0F_2027), Color(argb: 0xFF2C_5364)], symbol: "externaldrive.fill")
         case LocalBrowseID.jellyfin:
             FolderTile(colors: [Color(argb: 0xFF4A_2A8F), Color(argb: 0xFF00_A4DC)], symbol: "play.tv.fill")
+        case "VLLM", "LM", "VLjellyfin:playlist:favorites":
+            // The lists of hearted songs, drawn as the On device cards are (the same picture is the
+            // sleeve of their page: GeneratedCovers.favorites).
+            FolderTile(colors: [Color(argb: GeneratedCovers.favoritesColours.0), Color(argb: GeneratedCovers.favoritesColours.1)],
+                       symbol: "heart.fill")
         default:
             GeometryReader { proxy in
                 ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.card, cornerRadius: 0)

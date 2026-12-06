@@ -4,24 +4,36 @@ import UIKit
 /// folder and handed out as `file://` strings, which every artwork view and the palette reader
 /// already take.
 enum GeneratedCovers {
-    /// The favourites cover: a violet-to-blue gradient with a red heart on it. For the lists of
+    /// The favourites cover's two colours (`0xAARRGGBB`), crimson to coral: the same two-stop
+    /// diagonal as the On device cards, which the Library draws its card from (`FolderTile`).
+    static let favoritesColours: (UInt32, UInt32) = (0xFFB0_173D, 0xFFFF_5E62)
+
+    /// The favourites cover, drawn as an On device card is: the two-colour diagonal, a lighter
+    /// bloom in the top right corner, and a white glyph a quarter of the tile wide. For the lists of
     /// hearted songs (YouTube Music's Liked Music, the Jellyfin server's favourites), whose own
     /// picture is a mosaic or one track's cover.
-    static let favorites: String? = make("favorites-v1") { context, size in
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        let colours = [UIColor(red: 0.36, green: 0.18, blue: 0.92, alpha: 1).cgColor,
-                       UIColor(red: 0.62, green: 0.77, blue: 1.00, alpha: 1).cgColor] as CFArray
-        if let gradient = CGGradient(colorsSpace: space, colors: colours, locations: [0, 1]) {
-            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+    static let favorites: String? = make("favorites-v2") { context, size in
+        func colour(_ argb: UInt32, alpha: CGFloat = 1) -> UIColor {
+            UIColor(red: CGFloat((argb >> 16) & 0xFF) / 255, green: CGFloat((argb >> 8) & 0xFF) / 255,
+                    blue: CGFloat(argb & 0xFF) / 255, alpha: alpha)
         }
-        let configuration = UIImage.SymbolConfiguration(pointSize: size.width * 0.46, weight: .bold)
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let (from, to) = favoritesColours
+        if let diagonal = CGGradient(colorsSpace: space, colors: [colour(from).cgColor, colour(to).cgColor] as CFArray, locations: [0, 1]) {
+            context.drawLinearGradient(diagonal, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+        }
+        // Top right, 140 of the card's 150 points across, at nine tenths down to nothing.
+        let corner = CGPoint(x: size.width, y: 0)
+        if let bloom = CGGradient(colorsSpace: space, colors: [colour(to, alpha: 0.9).cgColor, colour(to, alpha: 0).cgColor] as CFArray,
+                                  locations: [0, 1]) {
+            context.drawRadialGradient(bloom, startCenter: corner, startRadius: 0, endCenter: corner,
+                                       endRadius: size.width * 0.93, options: [])
+        }
+        let configuration = UIImage.SymbolConfiguration(pointSize: size.width * 0.24, weight: .semibold)
         guard let heart = UIImage(systemName: "heart.fill", withConfiguration: configuration)?
-            .withTintColor(UIColor(red: 1, green: 0.22, blue: 0.30, alpha: 1), renderingMode: .alwaysOriginal) else { return }
-        let box = CGRect(x: (size.width - heart.size.width) / 2, y: (size.height - heart.size.height) / 2,
-                         width: heart.size.width, height: heart.size.height)
-        context.setShadow(offset: CGSize(width: 0, height: size.width * 0.02), blur: size.width * 0.07,
-                          color: UIColor.black.withAlphaComponent(0.35).cgColor)
-        heart.draw(in: box)
+            .withTintColor(.white, renderingMode: .alwaysOriginal) else { return }
+        heart.draw(in: CGRect(x: (size.width - heart.size.width) / 2, y: (size.height - heart.size.height) / 2,
+                              width: heart.size.width, height: heart.size.height))
     }
 
     /// Whether `browseId` is one of the pages of hearted songs.
