@@ -126,6 +126,24 @@ final class PinnedLyricsTests: XCTestCase {
         XCTAssertNil(store.load("a"))
     }
 
+    func testOfflineModeAsksNoSourceAndServesOnlyWhatIsSaved() async {
+        _ = await repository(wordSynced("kept on purpose")).pinLyrics(for: track, preferences: LyricsPreferences())
+
+        let network = FakeLyricsProvider(lines: lineSynced("from the network"))
+        var all = [LyricsSource: any LyricsProvider]()
+        for each in LyricsSource.allCases { all[each] = FakeLyricsProvider(lines: nil) }
+        all[.lrcLib] = network
+        let offline = LyricsRepository(session: StubURLProtocol.session { _ in nil }.0, overrides: all, identifier: NoIdentifier(),
+                                       store: store, isOffline: { true })
+
+        let kept = await offline.lyrics(for: track, preferences: LyricsPreferences())
+        XCTAssertEqual(kept?.lines.map(\.text), ["kept on purpose"])
+        let other = LyricsTrack(videoId: "never-saved", title: "Other", artist: "Artist", durationMs: 200_000)
+        let none = await offline.lyrics(for: other, preferences: LyricsPreferences())
+        XCTAssertNil(none)
+        XCTAssertEqual(network.calls, 0, "nothing was asked")
+    }
+
     private struct NoIdentifier: LyricsRecordingIdentifier {
         func identify(_ request: LyricsProviderRequest) async throws -> String? { nil }
     }

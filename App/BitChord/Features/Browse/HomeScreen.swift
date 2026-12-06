@@ -57,6 +57,11 @@ struct HomeScreen: View {
                             .buttonBorderShape(.capsule)
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("home.offlineBackup")
+                        Button(OfflineText.title) { model.router.open(.offlineSaves) }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("home.offlineSaves")
                     case .success(let shelves):
                         shelfList(shelves, width: proxy.size.width)
                     }

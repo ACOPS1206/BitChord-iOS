@@ -78,6 +78,8 @@ enum AppRoute: Hashable {
     case history
     /// Offline backup: every song already whole on this device.
     case offlineBackup
+    /// Offline storage: offline mode, what is kept for it (songs and lyrics), and how much space it takes.
+    case offlineSaves
     /// An on-device folder's page: Downloads over `.downloads`, Local Music (`local:all`) over
     /// `.localMusic`. The folder rides in the route, so browse id → route → folder is one mapping
     /// (`LocalFolder.browseId`) instead of two that drift — which is how the Local music card
