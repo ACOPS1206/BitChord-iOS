@@ -210,6 +210,127 @@
           }
         }
       }
+    },
+    "server_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin server"
+          }
+        }
+      }
+    },
+    "server_favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save all favorite songs"
+          }
+        }
+      }
+    },
+    "server_everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the whole library"
+          }
+        }
+      }
+    },
+    "server_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the server…"
+          }
+        }
+      }
+    },
+    "server_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server has no songs to save."
+          }
+        }
+      }
+    },
+    "server_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the server: %1$@"
+          }
+        }
+      }
+    },
+    "server_confirm_favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save %1$d favorite songs?"
+          }
+        }
+      }
+    },
+    "server_confirm_everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save all %1$d songs on the server?"
+          }
+        }
+      }
+    },
+    "server_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They download in the background, a few at a time, and take space on this device. Free now: %1$@."
+          }
+        }
+      }
+    },
+    "server_download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        }
+      }
+    },
+    "server_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads songs from your Jellyfin server so they play with no connection. A whole library can be many gigabytes: it goes through the same queue as other downloads (Wi-Fi only if you chose that), and you can stop it from the Downloads manager."
+          }
+        }
+      }
     }
   }
 }

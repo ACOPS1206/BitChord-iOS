@@ -251,6 +251,7 @@ Core features come first. Each item has: what the user can do, the source files,
 
 - [x] **Offline storage (iOS only)**
   - One page (Library's On device shelf, the Downloads toolbar, Home when the feed fails to load) for what is kept for playing without a connection. Offline mode: playback treats the device as offline and lyrics are served only from what an earlier lookup left on disk, even with a connection. Keep streamed songs: a song heard a few times (2, 3, 5 or 10 plays, each past half a minute) or liked is downloaded in the background, up to a space limit (1 to 20 GB), and the one heard longest ago goes first; only songs it downloaded itself are ever deleted, and each can be kept for good or removed from the page.
+  - With a Jellyfin server set up, the page can also save every favorite song or the whole library (the list is read first, its length confirmed, then queued like any other download; `JellyfinMusicLibrary.everySong` / `everyFavoriteSong`, walked page by page up to 100,000 songs).
   - Files: `Downloads/AutoKeep.swift`, `Services/AutoKeepObserver.swift`, `Features/Downloads/OfflineSavesScreen.swift`, `Lyrics/Repository/LyricsRepository.swift` (the offline switch)
   - Done: with offline mode on and a connection present, a saved song plays and nothing is requested.
   - Tests: DownloadsTests/AutoKeepTests, LyricsTests/OfflineLyricsTests, BitChordTests/OfflineSaveSettingsTests

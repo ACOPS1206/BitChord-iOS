@@ -1,5 +1,6 @@
 import BitChordCore
 import Downloads
+import NetworkLibrary
 import SwiftUI
 
 /// Offline storage (iOS only): everything kept on this device so it plays with no connection, in
@@ -12,6 +13,29 @@ struct OfflineSavesScreen: View {
     @State private var kept: [AutoKeepLedger.Kept] = []
     @State private var keptBytes: Int64 = 0
     @State private var confirming: Confirmation?
+    @State private var server: ServerState = .idle
+
+    /// Saving a whole list from the Jellyfin server: read the list, say how long it is, then queue.
+    private enum ServerState: Equatable {
+        case idle
+        case loading
+        case confirm(ServerScope, [Song])
+        case failed(String)
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case (.idle, .idle), (.loading, .loading): return true
+            case let (.confirm(a, x), .confirm(b, y)): return a == b && x.map(\.videoId) == y.map(\.videoId)
+            case let (.failed(a), .failed(b)): return a == b
+            default: return false
+            }
+        }
+    }
+
+    private enum ServerScope: Equatable {
+        case favorites
+        case everything
+    }
 
     private enum Confirmation: Identifiable {
         case deleteKept
@@ -36,6 +60,16 @@ struct OfflineSavesScreen: View {
                 storageRow(DownloadsText.offlineBackup, count: nil, bytes: nil) { model.router.open(.offlineBackup) }
                 if let free = usage?.availableBytes {
                     LabeledContent(OfflineText.tr("free_space"), value: DownloadStorageUsage.formatted(free))
+                }
+            }
+
+            if model.jellyfinLibrary != nil {
+                Section {
+                    serverRows
+                } header: {
+                    Text(OfflineText.tr("server_section"))
+                } footer: {
+                    Text(OfflineText.tr("server_footer"))
                 }
             }
 
@@ -95,6 +129,16 @@ struct OfflineSavesScreen: View {
                 reload()
             }
         }
+        .confirmationDialog(serverConfirmationTitle, isPresented: Binding(
+            get: { if case .confirm = server { return true } else { return false } },
+            set: { if !$0, case .confirm = server { server = .idle } }
+        ), titleVisibility: .visible) {
+            if case .confirm(_, let songs) = server {
+                Button(OfflineText.tr("server_download")) { queueServerList(songs) }
+            }
+        } message: {
+            Text(OfflineText.format("server_confirm_message", usage.flatMap(\.availableBytes).map(DownloadStorageUsage.formatted) ?? "—"))
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.offlineSaves")
     }
@@ -118,6 +162,25 @@ struct OfflineSavesScreen: View {
         }
     }
 
+    @ViewBuilder
+    private var serverRows: some View {
+        if server == .loading {
+            HStack {
+                Text(OfflineText.tr("server_loading"))
+                Spacer()
+                ProgressView()
+            }
+        } else {
+            Button(OfflineText.tr("server_favorites")) { loadServerList(.favorites) }
+                .accessibilityIdentifier("offlineSaves.serverFavorites")
+            Button(OfflineText.tr("server_everything")) { loadServerList(.everything) }
+                .accessibilityIdentifier("offlineSaves.serverEverything")
+            if case .failed(let message) = server {
+                Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var confirmationTitle: String {
         switch confirming {
         case .deleteKept: return OfflineText.tr("delete_all_kept")
@@ -126,6 +189,34 @@ struct OfflineSavesScreen: View {
     }
 
     // MARK: Work
+
+    private func loadServerList(_ scope: ServerScope) {
+        guard let library = model.jellyfinLibrary else { return }
+        server = .loading
+        Task {
+            do {
+                let songs = scope == .favorites ? try await library.everyFavoriteSong() : try await library.everySong()
+                server = songs.isEmpty ? .failed(OfflineText.tr("server_empty")) : .confirm(scope, songs)
+            } catch {
+                server = .failed(OfflineText.format("server_failed", error.localizedDescription))
+            }
+        }
+    }
+
+    private func queueServerList(_ songs: [Song]) {
+        let holding = model.downloads.isWaitingForWiFi
+        let outcome = model.downloads.download(songs, as: nil)
+        if let line = DownloadNotice.make(for: outcome, requested: songs.count, queueHoldingForWiFi: holding) {
+            model.player.notice = QueueNotice(message: line.message, symbol: line.symbol)
+        }
+        server = .idle
+        reload()
+    }
+
+    private var serverConfirmationTitle: String {
+        guard case .confirm(let scope, let songs) = server else { return "" }
+        return OfflineText.format(scope == .favorites ? "server_confirm_favorites" : "server_confirm_everything", songs.count)
+    }
 
     private func reload() {
         usage = model.downloadLibrary.storageUsage()
