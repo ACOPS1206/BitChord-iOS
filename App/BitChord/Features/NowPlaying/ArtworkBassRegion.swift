@@ -53,12 +53,16 @@ struct ArtworkBassRegion {
         // are then one region, marked 0.
         var keys = [Int](repeating: -1, count: analysis.keys.count)
         var darkKeys = [Int](repeating: -1, count: analysis.keys.count)
-        for group in analysis.groups {
+        // A cover that is mostly black does not grow its black: that is the screen going dark with
+        // each beat. Its colours swell if it has any, and it does not pulse if it has none.
+        let groups = analysis.blackShare >= maximumBlackShare ? analysis.groups.filter { $0 != darkKey } : analysis.groups
+        guard !groups.isEmpty else { return nil }
+        for group in groups {
             let part = dominantPart(keys: analysis.keys, matching: group, side: side)
             // The black part of a cover that has a colour as well swells on its own (see `dark`);
             // a cover with nothing but black swells it as the one region.
             for (index, key) in part.enumerated() where key >= 0 {
-                if group == darkKey, analysis.groups.count > 1 {
+                if group == darkKey, groups.count > 1 {
                     darkKeys[index] = 0
                 } else {
                     keys[index] = 0
@@ -122,6 +126,8 @@ struct ArtworkBassRegion {
         var blue: Int
         /// 1 for colours, `extremesWeight` for the dark and light parts of a cover without two.
         var weight: CGFloat = 1
+        /// The share of the cover's cells that are black, chosen or not, 0…1.
+        var blackShare: Double = 0
         /// The widest chosen group.
         var key: Int { groups[0] }
     }
@@ -264,7 +270,12 @@ struct ArtworkBassRegion {
         let ranked = colours.enumerated()
             .filter { $0.element.count >= ($0.offset == darkKey ? minimumExtremePixels : minimumPixels) }
             .sorted { $0.element.count > $1.element.count }
-        guard ranked.count >= 2 else { return extremes(rgba: pixels, side: side) }
+        let blackShare = Double(colours[darkKey].count) / Double(opaque)
+        guard ranked.count >= 2 else {
+            var fallback = extremes(rgba: pixels, side: side)
+            fallback?.blackShare = blackShare
+            return fallback
+        }
         var chosen = [ranked[0].offset, ranked[1].offset]
         // A cover with a real black part (a skyline, a night sky) swells it even when two colours
         // are wider: black takes the second place, so the dark part of the cover grows with the
@@ -276,12 +287,16 @@ struct ArtworkBassRegion {
         let keys = groups.map { chosen.contains($0) ? $0 : -1 }
         let widest = ranked[0]
         return Analysis(keys: keys, groups: chosen, count: widest.element.count,
-                        red: widest.element.red, green: widest.element.green, blue: widest.element.blue)
+                        red: widest.element.red, green: widest.element.green, blue: widest.element.blue,
+                        blackShare: blackShare)
     }
 
     /// Black with at least one in this many of the cover's pixels always swells, even when two
     /// colours are wider (one in ten: 40 of the 400).
     static let guaranteedBlackShare = 10
+
+    /// A cover with this share of black or more has its black left alone (see `make`).
+    static let maximumBlackShare = 0.5
 
     /// The group number of black, and of the dark fallback region (the colours are 0…23).
     static let darkKey = 24
