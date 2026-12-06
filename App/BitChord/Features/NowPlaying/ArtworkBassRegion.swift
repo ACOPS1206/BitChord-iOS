@@ -93,10 +93,10 @@ struct ArtworkBassRegion {
 
     /// A pixel is colour, for choosing, when it is saturated enough to tell its hue and bright
     /// enough to be seen.
-    static let minimumSaturation = 0.25
-    static let minimumBrightness = 0.22
+    static let minimumSaturation = 0.20
+    static let minimumBrightness = 0.15
     /// The runner-up colour must be at least this share of the widest one's area.
-    static let minimumBalance = 0.15
+    static let minimumBalance = 0.10
 
     /// Sorts the pixels into twelve hues and picks the region (see the header). Nil when there is
     /// nothing to look at.
@@ -239,7 +239,7 @@ enum ArtworkBassPulse {
     static let riseSeconds = 0.18
     static let fallSeconds = 1.12
     /// The enlarged copy's opacity at full swell, over the backdrop's own 0.34.
-    static let peakOpacity = 0.42
+    static let peakOpacity = 0.6
     /// How much bigger the region's colours grow at full swell (1 + this).
     static let growth: CGFloat = 0.24
     /// How much of the swell reaches parts of the backdrop away from the region (0…1).
