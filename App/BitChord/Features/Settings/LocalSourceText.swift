@@ -39,6 +39,12 @@ enum LocalSourceText {
     static func reading(_ done: Int, of total: Int) -> String {
         String(format: tr("local_source_reading"), locale: LanguageBundle.locale, done, total)
     }
+    /// What Download says for a file in the folder: the lyrics it could keep, since the music is the
+    /// original and is not copied.
+    static func lyricsSaved(_ saved: Int, of total: Int) -> String {
+        saved == 0 ? tr("local_source_lyrics_none")
+                   : String(format: tr("local_source_lyrics_saved"), locale: LanguageBundle.locale, saved, total)
+    }
     static func indexSize(_ size: String) -> String {
         String(format: tr("local_source_index_size"), locale: LanguageBundle.locale, size)
     }

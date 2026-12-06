@@ -300,6 +300,30 @@
           }
         }
       }
+    },
+    "local_source_lyrics_saved" : {
+      "comment" : "Notice after Download on local files. %1$d songs got lyrics, out of %2$d.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyrics saved for %1$d of %2$d songs"
+          }
+        }
+      }
+    },
+    "local_source_lyrics_none" : {
+      "comment" : "Notice after Download on local files when no lyrics were found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lyrics found for these songs"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
