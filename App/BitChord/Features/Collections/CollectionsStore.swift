@@ -695,6 +695,9 @@ final class CollectionsStore {
     /// beside the one that opened it (BrowseTarget's `fromCard = false`). Set just before the page
     /// presents the sheet; a card's long-press never sets it.
     @ObservationIgnored var pageMenuContext: (browseId: String, songs: [Song])?
+    /// Opens the filter box on the page whose menu is up, for pages that keep "Search this list" in
+    /// the menu rather than as a circle of their own.
+    @ObservationIgnored var pageSearch: (() -> Void)?
 
     /// Hands `action` the release's whole track list (MainActivity's `withBrowseSongs`): the rows
     /// already in hand, or the full listing fetched for a card whose page was never opened. Album

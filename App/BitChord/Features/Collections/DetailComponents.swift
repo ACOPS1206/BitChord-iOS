@@ -23,8 +23,8 @@ let detailHeaderDrop: CGFloat = 44
 
 /// The artwork's height: the page's width over the ratio, capped at 60% of the page so a wide
 /// window doesn't get a hero taller than itself.
-func detailArtHeight(size: CGSize, isArtist: Bool) -> CGFloat {
-    let ratio: CGFloat = isArtist ? 0.95 : 0.92
+func detailArtHeight(size: CGSize, isArtist: Bool, square: Bool = false) -> CGFloat {
+    let ratio: CGFloat = isArtist ? 0.95 : square ? 1 : 0.92
     return min(size.width / ratio, size.height * 0.6)
 }
 
@@ -102,6 +102,10 @@ struct DetailArtworkHeaderBackground: View {
     /// page. Always running — there is no transport here to follow, and the page is only up while
     /// it is being read.
     var canvas: CanvasArtwork?
+    /// A longer, eased fade into the page's colour and no blurred merge band across the join: the
+    /// foot of the sleeve is the page's colour outright. A playlist's cover is whatever its first
+    /// track's is (often a pale sleeve), and the band showed there as a ghost copy of it.
+    var settled = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -114,13 +118,38 @@ struct DetailArtworkHeaderBackground: View {
                     }
                 }
                 .overlay {
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.55),
-                        .init(color: palette.wash.withAlpha(0.88).color, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
+                    if settled {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.38),
+                            .init(color: palette.wash.withAlpha(0.30).color, location: 0.58),
+                            .init(color: palette.wash.withAlpha(0.72).color, location: 0.80),
+                            .init(color: palette.wash.color, location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.55),
+                            .init(color: palette.wash.withAlpha(0.88).color, location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    // Under the status bar and the bar's buttons: a pale sleeve would lose them.
+                    if settled {
+                        LinearGradient(colors: [.black.opacity(0.38), .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 140)
+                    }
                 }
                 .clipped()
-            if !reduceBlur {
+                // Settled, the foot fades out rather than to a colour: the page's own wash (with its
+                // two soft lobes) shows through, so no edge is left where the sleeve ends.
+                .mask {
+                    LinearGradient(stops: settled
+                                   ? [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
+                                      .init(color: .black.opacity(0.45), location: 0.84), .init(color: .clear, location: 1)]
+                                   : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+            if !reduceBlur && !settled {
                 // The merge band: centred on the artwork's foot, arriving from nothing and leaving
                 // to nothing so it has no edge of its own.
                 art
@@ -187,6 +216,8 @@ struct CircleIconButton: View {
 struct PlayPill: View {
     var iconOnly = false
     var size: CGFloat = 50
+    /// Takes all the width the row leaves it (a playlist's header), instead of its label's.
+    var expands = false
     let action: () -> Void
 
     var body: some View {
@@ -203,7 +234,8 @@ struct PlayPill: View {
             }
             .foregroundStyle(.black)
             .frame(width: iconOnly ? size : nil, height: size)
-            .padding(.horizontal, iconOnly ? 0 : 32)
+            .frame(maxWidth: expands ? .infinity : nil)
+            .padding(.horizontal, iconOnly || expands ? 0 : 32)
             .background(Color.white, in: Capsule())
             .contentShape(Capsule())
         }
@@ -244,7 +276,8 @@ struct DetailSectionHeading: View {
 /// (DetailScreen.kt's AboutSection). "More" only appears once the collapsed text is measured to
 /// have lost something, so a two-line bio has no toggle with nothing behind it.
 struct AboutSection: View {
-    let title: String
+    /// Nil for a block with no heading of its own (a playlist's description, under its buttons).
+    let title: String?
     let text: String
     let palette: ArtworkPalette
 
@@ -256,12 +289,14 @@ struct AboutSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(CollectionsType.title)
-                .foregroundStyle(palette.onBackgroundColor)
-                .padding(.top, 2)
-                .padding(.bottom, 6)
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(title)
+                    .font(CollectionsType.title)
+                    .foregroundStyle(palette.onBackgroundColor)
+                    .padding(.top, 2)
+                    .padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Text(text)
                 .font(CollectionsType.body.weight(.medium))
                 .foregroundStyle(palette.onBackgroundVariantColor)

@@ -46,7 +46,7 @@ struct AlbumPlaylistScreen: View {
 
     var body: some View {
         let page = page
-        ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
+        ArtworkPaletteReader(artwork: heroArtwork(of: page)) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
                         bottomInset: proxy.safeAreaInsets.bottom)
@@ -76,7 +76,7 @@ struct AlbumPlaylistScreen: View {
 
     @ViewBuilder
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize, topInset: CGFloat, bottomInset: CGFloat) -> some View {
-        let artHeight = detailArtHeight(size: size, isArtist: false)
+        let artHeight = detailArtHeight(size: size, isArtist: false, square: page.type == .playlist)
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
                                                                 sort: settings.detailSongSort(for: browseId), query: query),
                                      DetailTrackList.init)
@@ -138,7 +138,102 @@ struct AlbumPlaylistScreen: View {
         }
     }
 
+    /// What the sleeve shows. A playlist's own picture is a mosaic of its first covers, often the
+    /// same one four times; its sleeve is the first track's cover instead, one picture across the
+    /// top as an album's is.
+    private func heroArtwork(of page: DetailPage) -> String? {
+        // The lists of hearted songs have a cover of the app's own: a gradient with a red heart.
+        if GeneratedCovers.isFavorites(browseId), let cover = GeneratedCovers.favorites { return cover }
+        guard page.type == .playlist else { return page.thumbnailUrl }
+        return page.songs.value?.first?.thumbnailUrl ?? page.thumbnailUrl
+    }
+
+    @ViewBuilder
     private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, songs: [Song], playtime: String?) -> some View {
+        if page.type == .playlist {
+            playlistHeader(page: page, palette: palette, artHeight: artHeight, songs: songs, playtime: playtime)
+        } else {
+            releaseHeader(page: page, palette: palette, artHeight: artHeight, songs: songs, playtime: playtime)
+        }
+    }
+
+    /// A playlist's header, laid out like Apple Music's album page: one square cover across the top
+    /// that settles into the page's colour, then the title, the credit and the details centred on
+    /// that colour (not over the picture), then Shuffle, a wide Play pill and the page's circles, and
+    /// the description under them.
+    private func playlistHeader(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, songs: [Song], playtime: String?) -> some View {
+        let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count, playtime: playtime)
+        let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
+        return VStack(spacing: 0) {
+            DetailArtworkHeaderBackground(artwork: heroArtwork(of: page), palette: palette, artHeight: artHeight,
+                                          reduceBlur: settings.reduceDynamicBlur, canvas: nil, settled: true)
+            VStack(spacing: 0) {
+                Text(page.title)
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(palette.onBackgroundColor)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("detail.title")
+                if !credit.isEmpty {
+                    creditLine(credit, artist: songs.first, palette: palette, font: .title3)
+                        .padding(.top, 2)
+                }
+                if !lines.meta.isEmpty {
+                    Text(lines.meta)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(palette.onBackgroundVariantColor)
+                        .lineLimit(1)
+                        .padding(.top, 5)
+                }
+                if !songs.isEmpty {
+                    playlistActionRow(page: page, songs: songs)
+                        .padding(.top, 16)
+                }
+            }
+            .padding(.horizontal, CollectionsMetrics.headerGutter)
+            // Up into the foot of the cover, where it has settled into the page's colour.
+            .padding(.top, -detailHeaderDrop)
+            if let description = page.description, !description.isEmpty {
+                AboutSection(title: nil, text: description, palette: palette)
+                    .padding(.top, 14)
+            }
+            Color.clear.frame(height: 12)
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
+            guard artHeight > 0 else { return }
+            let now = -minY > artHeight - 40
+            if now != bar.scrolled { withAnimation(.easeInOut(duration: 0.2)) { bar.scrolled = now } }
+        }
+    }
+
+    /// Shuffle, the wide Play pill, then the page's own circles: save (where YouTube offers it) and
+    /// More, which also holds "Search this list".
+    private func playlistActionRow(page: DetailPage, songs: [Song]) -> some View {
+        let library = store.service.isSignedIn ? page.library : nil
+        let size: CGFloat = 50
+        return HStack(spacing: 10) {
+            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: size, haptic: .resume, identifier: "detail.shuffle") {
+                player.shufflePlay(songs, source: source(page))
+            }
+            PlayPill(size: size, expands: true) {
+                player.play(songs, startAt: 0, source: source(page))
+            }
+            if let library {
+                CircleIconButton(symbol: library.saved ? AppSymbol.check : AppSymbol.plus,
+                                 label: library.saved ? L10n.removeFromLibrary : L10n.addToLibrary,
+                                 size: size, haptic: library.saved ? .toggleOff : .toggleOn, identifier: "detail.library") {
+                    Task { await store.toggleLibrary(browseId) }
+                }
+            }
+            CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
+                openPageMenu(page: page, songs: songs)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func releaseHeader(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, songs: [Song], playtime: String?) -> some View {
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
@@ -186,9 +281,9 @@ struct AlbumPlaylistScreen: View {
     }
 
     @ViewBuilder
-    private func creditLine(_ credit: String, artist: Song?, palette: ArtworkPalette) -> some View {
+    private func creditLine(_ credit: String, artist: Song?, palette: ArtworkPalette, font: Font = CollectionsType.title) -> some View {
         let text = Text(credit)
-            .font(CollectionsType.title)
+            .font(font)
             .foregroundStyle(palette.accentColor)
             .lineLimit(1)
         if let artist, let id = artist.artistId, !id.isEmpty {
@@ -339,6 +434,8 @@ struct AlbumPlaylistScreen: View {
 
     private func openPageMenu(page: DetailPage, songs: [Song]) {
         store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page) })
+        // A playlist's search circle lives in this menu.
+        store.pageSearch = page.type == .playlist ? { searching = true } : nil
         model.router.present(.browseActions(BrowseItem(browseId: browseId, title: page.title, subtitle: page.subtitle,
                                                        thumbnailUrl: page.thumbnailUrl, type: page.type)))
     }

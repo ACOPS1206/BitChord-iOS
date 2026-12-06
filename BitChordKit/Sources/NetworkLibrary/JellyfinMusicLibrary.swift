@@ -298,17 +298,23 @@ public struct JellyfinMusicLibrary: Sendable {
     /// artists on the server.
     public func library() async throws -> LibraryPage {
         async let liked = attempt { try await self.favoriteSongs(limit: 2_000) }
+        async let favoriteCover = attempt { try await self.favoriteSongs(limit: 1) }
         async let playlistRows = attempt { try await self.playlistEntities() }
         async let albumRows = attempt { try await self.allAlbums(limit: Self.shelfSize * 2) }
         async let artistRows = attempt { try await self.allArtists(limit: Self.shelfSize * 2) }
         async let favoriteAlbumRows = attempt { try await self.favoriteAlbums(limit: Self.shelfSize) }
+        let coverResult = await favoriteCover
         let shelves: [Result<HomeShelf?, Error>] = [
             // Opened under the "VL" id, as the YouTube feed's playlists are and as the picker and the
             // rename and delete paths name them, so the store matches a card to its playlist.
+            // Led by the hearted songs as a playlist of their own, as Liked Music leads YouTube's.
             await playlistRows.map { rows in
-                rows.isEmpty ? nil : HomeShelf(
+                let favorites = ShelfItem(title: "Favorite songs", subtitle: "Playlist",
+                                          thumbnailUrl: (try? coverResult.get())?.first?.thumbnailUrl, videoId: nil,
+                                          browseId: "VL" + JellyfinBrowseID.favorites)
+                return HomeShelf(
                     title: Self.playlistsShelfTitle,
-                    items: rows.map { entity in
+                    items: [favorites] + rows.map { entity in
                         ShelfItem(title: entity.name, subtitle: Self.subtitle(entity), thumbnailUrl: self.thumbnail(entity),
                                   videoId: nil, browseId: "VL" + Self.browseId(entity))
                     },
@@ -359,6 +365,11 @@ public struct JellyfinMusicLibrary: Sendable {
     public func songPage(browseId: String) async throws -> JellyfinSongPage {
         guard let id = JellyfinBrowseID.itemId(of: browseId), let kind = JellyfinBrowseID.kind(of: browseId) else {
             throw JellyfinError("Not a Jellyfin page")
+        }
+        if JellyfinBrowseID.isFavorites(browseId) {
+            let songs = try await everyFavoriteSong()
+            return JellyfinSongPage(title: "Favorite songs", subtitle: "Playlist", thumbnailUrl: songs.first?.thumbnailUrl,
+                                    songs: songs, description: nil, saved: nil, owned: false, saveId: nil)
         }
         let entity = try await client.entity(credentials, id: id)
         let isGenre = browseId.contains(JellyfinBrowseID.genrePrefix)
