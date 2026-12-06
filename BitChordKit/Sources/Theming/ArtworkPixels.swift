@@ -105,6 +105,19 @@ public struct ArtworkPixels: Hashable, Sendable {
 
     /// The pixels as an sRGB `CGImage` (straight alpha), for drawing a mesh
     /// texture or the pre-blurred backdrop.
+    /// The mean brightness of the opaque pixels, 0 (black) to 1 (white), by Rec. 709 weights on the
+    /// sRGB values as stored. 0 for an empty image.
+    public var meanLuminance: Double {
+        var total = 0.0
+        var count = 0
+        for pixel in argb where pixel >> 24 > 0 {
+            let r = Double((pixel >> 16) & 0xFF), g = Double((pixel >> 8) & 0xFF), b = Double(pixel & 0xFF)
+            total += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            count += 1
+        }
+        return count == 0 ? 0 : total / Double(count) / 255
+    }
+
     public func makeCGImage() -> CGImage? {
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let data = argb.withUnsafeBufferPointer { Data(buffer: $0) }
@@ -244,9 +257,36 @@ public enum ArtworkBlur {
     /// Lyrics and queue are dense white foregrounds: the cover's colour and
     /// layout are kept, but a bright sleeve mustn't lower their contrast.
     /// Black at these opacities, top to bottom.
-    public static let scrimStops: [ThemeGradientStop] = [
-        ThemeGradientStop(location: 0, color: ThemeColor.black.withAlpha(0.34)),
-        ThemeGradientStop(location: 0.55, color: ThemeColor.black.withAlpha(0.48)),
-        ThemeGradientStop(location: 1, color: ThemeColor.black.withAlpha(0.64)),
-    ]
+    public static let scrimStops: [ThemeGradientStop] = scrimStops(scale: 1)
+
+    /// ``scrimStops`` at `scale` of their opacity.
+    public static func scrimStops(scale: Double) -> [ThemeGradientStop] {
+        [
+            ThemeGradientStop(location: 0, color: ThemeColor.black.withAlpha(0.34 * scale)),
+            ThemeGradientStop(location: 0.55, color: ThemeColor.black.withAlpha(0.48 * scale)),
+            ThemeGradientStop(location: 1, color: ThemeColor.black.withAlpha(0.64 * scale)),
+        ]
+    }
+
+    /// A cover brighter than this on average keeps the whole scrim; a darker one gets less of it.
+    static let scrimFullAboveLuminance = 0.28
+    /// How much scrim a black cover keeps: it needs none to carry white text, and under the full
+    /// scrim it came out as a black screen.
+    static let darkestScrimScale = 0.12
+    /// Brightness added to a black cover (and nothing to one at ``liftEndsAtLuminance`` or above),
+    /// so its hue still shows once the scrim is thin.
+    static let darkestLift = 0.10
+    static let liftEndsAtLuminance = 0.22
+
+    /// The share of ``scrimStops`` a cover of `meanLuminance` gets.
+    public static func scrimScale(meanLuminance: Double) -> Double {
+        let t = min(max(meanLuminance / scrimFullAboveLuminance, 0), 1)
+        return darkestScrimScale + (1 - darkestScrimScale) * t
+    }
+
+    /// The brightness to add to a cover of `meanLuminance`: most for black, none from
+    /// ``liftEndsAtLuminance`` up.
+    public static func lift(meanLuminance: Double) -> Double {
+        darkestLift * (1 - min(max(meanLuminance / liftEndsAtLuminance, 0), 1))
+    }
 }
