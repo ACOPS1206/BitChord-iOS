@@ -241,7 +241,7 @@ public final class LocalSourceStore {
         guard canSaveLyricsFiles else { throw LocalLyricsWriter.Failure.unsupportedArchive }
         let wanted = ids.map(Set.init)
         let tracks = library.index.tracks.filter { wanted?.contains($0.id) ?? true }
-        let task = Task { () -> LocalLyricsWriter.Summary in
+        let task = Task { @MainActor () -> LocalLyricsWriter.Summary in
             var summary = LocalLyricsWriter.Summary()
             var existing: Set<String> = []
             if kind == .archive, case .tar(let tar) = try await self.openArchive() {
@@ -257,7 +257,7 @@ public final class LocalSourceStore {
             }
             self.lyricsSave = LyricsSaveProgress(done: 0, total: todo.count)
             var batch: [(path: String, lrc: String)] = []
-            func flush() async throws {
+            @MainActor func flush() async throws {
                 guard !batch.isEmpty else { return }
                 let files = batch
                 batch = []
