@@ -14,7 +14,6 @@ struct OfflineSavesScreen: View {
     @State private var keptBytes: Int64 = 0
     @State private var confirming: Confirmation?
     @State private var zip: ZipState = .idle
-
     @State private var server: ServerState = .idle
 
     /// Saving a whole list from the Jellyfin server: read the list, say how long it is, then queue.
@@ -37,11 +36,6 @@ struct OfflineSavesScreen: View {
     private enum ServerScope: Equatable {
         case favorites
         case everything
-    }
-
-    private enum Confirmation: Identifiable {
-        case deleteKept
-        var id: Self { self }
     }
 
     private enum ZipState: Equatable {
