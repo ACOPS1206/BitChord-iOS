@@ -140,6 +140,15 @@ struct DetailArtworkHeaderBackground: View {
                     }
                 }
                 .clipped()
+                // Settled, the foot fades out rather than to a colour: the page's own wash (with its
+                // two soft lobes) shows through, so no edge is left where the sleeve ends.
+                .mask {
+                    LinearGradient(stops: settled
+                                   ? [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
+                                      .init(color: .black.opacity(0.45), location: 0.84), .init(color: .clear, location: 1)]
+                                   : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
             if !reduceBlur && !settled {
                 // The merge band: centred on the artwork's foot, arriving from nothing and leaving
                 // to nothing so it has no edge of its own.
