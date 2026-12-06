@@ -154,7 +154,7 @@ private struct ArtworkDrift: View {
         KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
             let intensity = min(1, max(0, amount))
             if intensity > 0.002 {
-                let zoom = 1 + ArtworkBassPulse.growth * intensity * region.strength
+                let zoom = 1 + ArtworkBassPulse.growth * intensity
                 Canvas { context, size in
                     let resolved = context.resolve(Image(uiImage: tile))
                     for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
@@ -168,7 +168,7 @@ private struct ArtworkDrift: View {
                 .scaleEffect(Self.reduction, anchor: .topLeading)
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .clipped()
-                .opacity(ArtworkBassPulse.peakOpacity * intensity * region.strength)
+                .opacity(ArtworkBassPulse.peakOpacity * intensity)
                 .mask {
                     Canvas { context, size in
                         // A faint floor under the region, so the swell spreads over the whole
