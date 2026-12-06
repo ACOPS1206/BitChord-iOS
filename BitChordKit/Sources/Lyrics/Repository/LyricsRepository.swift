@@ -254,7 +254,8 @@ public final class LyricsRepository: Sendable {
                 return nil
             }
             if let isrc = answer?.isrc { recordings[request.videoId] = isrc }
-            let found = answer.map { Self.result(source, $0.lines) }
+            // "Pure music, please enjoy" and its kin are a miss, so the next source is asked.
+            let found = answer.flatMap { InstrumentalNotice.isOnlyNotice($0.lines) ? nil : Self.result(source, $0.lines) }
             lyricsLog.debug("\(source.rawValue, privacy: .public): \(found.map { "\($0.lines.count) lines, word-synced \($0.isWordSynced)" } ?? "miss", privacy: .public)")
             await onEvent?(.finished(source, found))
             return found
