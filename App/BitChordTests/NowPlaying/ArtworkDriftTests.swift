@@ -7,17 +7,16 @@ final class ArtworkDriftTests: XCTestCase {
     func testItIsOnOnlyWhenNothingAsksTheAppToMoveOrBlurLess() {
         func on(
             enabled: Bool = true, reduceAnimation: Bool = false, reduceDynamicBlur: Bool = false,
-            legacyMesh: Bool = false, lowPowerMode: Bool = false
+            legacyMesh: Bool = false
         ) -> Bool {
             ArtworkDriftPolicy.isOn(enabled: enabled, reduceAnimation: reduceAnimation, reduceDynamicBlur: reduceDynamicBlur,
-                                    legacyMesh: legacyMesh, lowPowerMode: lowPowerMode)
+                                    legacyMesh: legacyMesh)
         }
         XCTAssertTrue(on())
         XCTAssertFalse(on(enabled: false), "the setting")
         XCTAssertFalse(on(reduceAnimation: true))
         XCTAssertFalse(on(reduceDynamicBlur: true))
         XCTAssertFalse(on(legacyMesh: true), "the legacy blobs are a backdrop of their own")
-        XCTAssertFalse(on(lowPowerMode: true))
     }
 
     func testFourLayersTwoFixedToTheMiddleAndTwoCirclingIt() {

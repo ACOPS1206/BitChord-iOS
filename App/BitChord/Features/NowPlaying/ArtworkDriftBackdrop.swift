@@ -83,10 +83,9 @@ enum ArtworkDriftPolicy {
         enabled: Bool,
         reduceAnimation: Bool,
         reduceDynamicBlur: Bool,
-        legacyMesh: Bool,
-        lowPowerMode: Bool
+        legacyMesh: Bool
     ) -> Bool {
-        enabled && !reduceAnimation && !reduceDynamicBlur && !legacyMesh && !lowPowerMode
+        enabled && !reduceAnimation && !reduceDynamicBlur && !legacyMesh
     }
 }
 
