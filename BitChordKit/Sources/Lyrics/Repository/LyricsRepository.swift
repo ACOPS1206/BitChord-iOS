@@ -153,6 +153,12 @@ public final class LyricsRepository: Sendable {
         return store.pin(found, videoId: track.videoId, title: track.title, artist: track.artist) ? .saved(found.source) : .unavailable
     }
 
+    /// Keeps lyrics already in hand (a download just fetched them), without asking anyone again.
+    @discardableResult
+    public func pinLyrics(_ result: LyricsResult, for track: LyricsTrack) -> Bool {
+        store?.pin(result, videoId: track.videoId, title: track.title, artist: track.artist) ?? false
+    }
+
     public func unpinLyrics(_ videoId: String) { store?.unpin(videoId) }
     public func isLyricsPinned(_ videoId: String) -> Bool { store?.isPinned(videoId) ?? false }
     /// The lyrics kept for offline, newest first.
