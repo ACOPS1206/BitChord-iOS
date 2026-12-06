@@ -429,6 +429,28 @@ public struct JellyfinMusicLibrary: Sendable {
         return try await songPage(browseId: browseId).songs
     }
 
+    // MARK: - Whole-library lists (offline saving)
+
+    /// The most songs ``everySong(maxItems:)`` will list. Far past any home library; a bound so a
+    /// server that keeps answering with rows cannot make the walk endless.
+    public static let wholeLibraryLimit = 100_000
+
+    /// Every song on the server, grouped by artist then album in track order, so a download of the
+    /// lot finishes one album before starting the next.
+    public func everySong(maxItems: Int = JellyfinMusicLibrary.wholeLibraryLimit) async throws -> [Song] {
+        var query = JellyfinClient.Query.tracks()
+        query.sortBy = ["AlbumArtist", "Album", "ParentIndexNumber", "IndexNumber", "SortName"]
+        return try await client.tracks(credentials, query, maxItems: maxItems).map(song)
+    }
+
+    /// Every hearted song on the server (the list behind "Favorite songs").
+    public func everyFavoriteSong(maxItems: Int = JellyfinMusicLibrary.wholeLibraryLimit) async throws -> [Song] {
+        var query = JellyfinClient.Query.tracks()
+        query.filters = ["IsFavorite"]
+        query.sortBy = ["SortName"]
+        return try await client.tracks(credentials, query, maxItems: maxItems).map(song)
+    }
+
     // MARK: - Radio
 
     /// A mix seeded from a track (or an album, artist or playlist), without the seed itself.
