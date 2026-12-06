@@ -160,10 +160,17 @@ public final class BassOnsetDetector: FloatAudioProcessor, @unchecked Sendable {
         count = 0
     }
 
+    // How easily a beat is heard. Loosened from 0.00015 / 2.3 / 1.18 / 0.095 after a screen recording
+    // showed the backdrop all but still through seven seconds of a song with a steady bass line.
+    static let minimumPower: Float = 0.00005
+    static let baselineMultiple: Float = 1.75
+    static let risingBy: Float = 1.10
+    static let shareOfSignal: Float = 0.06
+
     /// Whether a window with this bass `power` is a beat: well above `baseline`, still rising from
     /// the `previous` window, and a fair share of the `broadband` power.
     static func isBeat(power: Float, baseline: Float, previous: Float, broadband: Float) -> Bool {
-        power > max(0.00015, baseline * 2.3) && power > previous * 1.18 && power > broadband * 0.095
+        power > max(minimumPower, baseline * baselineMultiple) && power > previous * risingBy && power > broadband * shareOfSignal
     }
 
     static func strength(ofPower power: Float) -> UInt8 {
