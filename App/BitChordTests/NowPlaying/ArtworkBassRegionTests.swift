@@ -328,6 +328,20 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(ArtworkBassPulse.stages(intensity: 2, count: 5).upper, 4)
     }
 
+    func testAMostlyBlackCoverDoesNotGrowItsBlack() throws {
+        let wide = ArtworkBassRegion.side * ArtworkBassRegion.fineFactor
+        // Orange across the top third, black below (70 percent): the orange swells, the black does not.
+        let withColour = try XCTUnwrap(ArtworkBassRegion.make(from: image(fine: (0..<(wide * wide)).flatMap { i -> [UInt8] in
+            i / wide < wide * 3 / 10 ? [230, 120, 20, 255] : [6, 6, 8, 255]
+        }, side: wide)))
+        XCTAssertNil(withColour.dark, "the black is most of the cover")
+        XCTAssertLessThan(withColour.centroid.y, 0.4, "the region is the orange at the top")
+        // Nothing but black and a grey that is no colour: nothing to pulse.
+        XCTAssertNil(ArtworkBassRegion.make(from: image(fine: (0..<(wide * wide)).flatMap { i -> [UInt8] in
+            i / wide < wide * 3 / 10 ? [90, 90, 90, 255] : [6, 6, 8, 255]
+        }, side: wide)), "a mostly black cover with no colour does not pulse at all")
+    }
+
     func testTheBlackSwellFadesOutAsTheBlackTakesOverTheCover() {
         XCTAssertEqual(ArtworkBassPulse.darkOpacity(share: 0), ArtworkBassPulse.darkOpacity, accuracy: 1e-9)
         XCTAssertLessThan(ArtworkBassPulse.darkOpacity(share: 0.3), ArtworkBassPulse.darkOpacity(share: 0.1))
