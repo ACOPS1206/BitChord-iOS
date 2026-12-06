@@ -117,6 +117,7 @@ final class SourceCollectionsService: CollectionsService {
         guard JellyfinBrowseID.isJellyfin(browseId) else { return try await youTube.playlistOwned(browseId) }
         // A playlist on the listener's own server is theirs to edit; an album or genre is not a playlist.
         return JellyfinBrowseID.kind(of: browseId) == .playlist && !browseId.contains(JellyfinBrowseID.genrePrefix)
+            && !JellyfinBrowseID.isFavorites(browseId)
     }
 
     // MARK: - Saving and following
