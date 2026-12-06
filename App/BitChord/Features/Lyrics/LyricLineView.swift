@@ -406,18 +406,28 @@ final class LyricLineUIView: UIView, LyricClockListener {
                 context.restoreGState()
                 run = nil
             }
+            /// Puts `start..<end` at `lift`: on the floor it ends any run it sits after, at the
+            /// run's height it joins it, and otherwise it starts a run of its own.
+            func place(_ start: Int, _ end: Int, lift: CGFloat) {
+                if lift <= 0.01 {
+                    flushRun()
+                    return
+                }
+                if let current = run, abs(current.lift - lift) < 0.001 {
+                    run = (current.range.lowerBound..<end, current.lift)
+                } else {
+                    flushRun()
+                    if start > at { flat.append(at..<start) }
+                    run = (start..<end, lift)
+                }
+                at = end
+            }
             for index in line.words.indices {
                 guard let span = line.wordSpans.kGetSafe(index) else { continue }
                 let start = max(span.lowerBound, row.characters.lowerBound)
                 let end = min(span.upperBound, row.characters.upperBound)
                 guard start < end else { continue }
                 let held = line.growingAt(index).flatMap { position >= $0.startMs && position <= $0.restsAtMs ? $0 : nil }
-                let lift = CGFloat(line.wordLift(index, position))
-                if held == nil && lift <= 0.01 {
-                    // Still on the floor, so it ends any run it sits after.
-                    flushRun()
-                    continue
-                }
                 if let held {
                     flushRun()
                     if start > at { flat.append(at..<start) }
@@ -436,15 +446,14 @@ final class LyricLineUIView: UIView, LyricClockListener {
                         layout.draw(layout.glyphs(for: char..<(char + 1)), at: origin)
                         context.restoreGState()
                     }
-                } else if let current = run, abs(current.lift - lift) < 0.001 {
-                    // The space between two words at one height rides with them.
-                    run = (current.range.lowerBound..<end, current.lift)
+                    at = end
+                } else if style.characterSync {
+                    // The highlight moves letter by letter, so the lift does too: each letter
+                    // climbs as the singer reaches it. Letters at one height still go down as a run.
+                    for char in start..<end { place(char, char + 1, lift: CGFloat(line.charLift(char, position))) }
                 } else {
-                    flushRun()
-                    if start > at { flat.append(at..<start) }
-                    run = (start..<end, lift)
+                    place(start, end, lift: CGFloat(line.wordLift(index, position)))
                 }
-                at = end
             }
             flushRun()
             if at < row.characters.upperBound { flat.append(at..<row.characters.upperBound) }
