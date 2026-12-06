@@ -186,7 +186,8 @@ final class AppSettingsTests: XCTestCase {
         s.configureWebDAV(url: "https://dav.example.com/music", username: "me", password: "pw")
         s.configureSMB(host: "nas.local", share: "music", basePath: "flac", username: "me", password: "pw2")
         s.configureJellyfin(url: "https://jf.example.com/jellyfin", username: "listener", password: "pw3")
-        s.musicSource = .jellyfin
+        s.musicSource = .localFiles
+        s.localSourceName = "My music"
         s.lastfmEnabled = true
         s.lastfmUsername = "user"
         s.lastfmSessionKey = "session"
@@ -295,7 +296,8 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(r.jellyfinUrl, "https://jf.example.com/jellyfin")
         XCTAssertEqual(r.jellyfinUsername, "listener")
         XCTAssertEqual(r.jellyfinPassword, "pw3")
-        XCTAssertEqual(r.musicSource, .jellyfin)
+        XCTAssertEqual(r.musicSource, .localFiles)
+        XCTAssertEqual(r.localSourceName, "My music")
         XCTAssertTrue(r.lastfmEnabled)
         XCTAssertEqual(r.lastfmUsername, "user")
         XCTAssertEqual(r.lastfmSessionKey, "session")
@@ -464,6 +466,13 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "but means nothing once the server is forgotten")
         s.configureJellyfin(url: "https://jf.example.com", username: "me", password: "x")
         XCTAssertEqual(s.activeMusicSource, .jellyfin, "and returns with the server")
+        s.musicSource = .localFiles
+        XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "the local source chosen with no folder set up is not in force")
+        s.localSourceName = "Music"
+        XCTAssertEqual(s.activeMusicSource, .localFiles)
+        s.localSourceName = ""
+        XCTAssertEqual(s.musicSource, .localFiles, "the choice is kept")
+        XCTAssertEqual(s.activeMusicSource, .youTubeMusic, "but means nothing once the folder is forgotten")
         s.clearWebDAV()
         s.clearSMB()
         s.clearJellyfin()

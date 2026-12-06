@@ -116,11 +116,13 @@ public enum DownloadQuality: String, Codable, Hashable, Sendable, CaseIterable, 
 
 /// Where Home, Search, the Library and every album, artist and playlist page get their music.
 ///
-/// One at a time: the app shows YouTube Music's catalogue and the listener's account, or the
-/// listener's own Jellyfin server, never a blend of the two. iOS-only (Android has no Jellyfin).
+/// One at a time: the app shows YouTube Music's catalogue and the listener's account, the
+/// listener's own Jellyfin server, or a music folder / archive on this device, never a blend. iOS-only
+/// (Android has neither Jellyfin nor a folder source).
 public enum CatalogSource: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case youTubeMusic = "YOUTUBE_MUSIC"
     case jellyfin = "JELLYFIN"
+    case localFiles = "LOCAL_FILES"
 
     public var id: String { rawValue }
 
@@ -128,6 +130,7 @@ public enum CatalogSource: String, Codable, Hashable, Sendable, CaseIterable, Id
         switch self {
         case .youTubeMusic: return "YouTube Music"
         case .jellyfin: return "Jellyfin"
+        case .localFiles: return "Local files"
         }
     }
 }

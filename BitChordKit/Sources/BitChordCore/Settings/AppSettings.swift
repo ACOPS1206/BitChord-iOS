@@ -542,6 +542,13 @@ public final class AppSettings {
         didSet { write(.musicSource, musicSource.rawValue) }
     }
 
+    /// What the local source (a music folder or archive chosen in Files) is called; empty means none
+    /// is set up. The folder itself, its index and its bookmark live with the source's own store
+    /// (`LocalSourceStore`), which sets this when it gains or loses one.
+    public var localSourceName: String = "" {
+        didSet { write(.localSourceName, localSourceName) }
+    }
+
     // MARK: Scrobbling
 
     public var lastfmEnabled: Bool = false {
@@ -768,11 +775,18 @@ public final class AppSettings {
     /// A Jellyfin sign-in needs an address and a user name; the password may be empty.
     public var isJellyfinConfigured: Bool { !jellyfinUrl.isEmpty && !jellyfinUsername.isEmpty }
 
-    /// ``musicSource``, except that Jellyfin falls back to YouTube Music once its server is
-    /// forgotten, so the app is never left showing a source with nothing behind it.
+    /// ``musicSource``, except that Jellyfin (or the local source) falls back to YouTube Music once its
+    /// server (or folder) is forgotten, so the app is never left showing a source with nothing behind it.
     public var activeMusicSource: CatalogSource {
-        musicSource == .jellyfin && isJellyfinConfigured ? .jellyfin : .youTubeMusic
+        switch musicSource {
+        case .jellyfin where isJellyfinConfigured: return .jellyfin
+        case .localFiles where isLocalSourceConfigured: return .localFiles
+        default: return .youTubeMusic
+        }
     }
+
+    /// Whether a music folder or archive is set up as the local source.
+    public var isLocalSourceConfigured: Bool { !localSourceName.isEmpty }
 
     // MARK: Actions
 
@@ -1036,6 +1050,7 @@ public final class AppSettings {
         jellyfinUsername = readString(.jellyfinUsername) ?? ""
         jellyfinPassword = readCredential(.jellyfinPassword)
         musicSource = readEnum(.musicSource, default: .youTubeMusic)
+        localSourceName = readString(.localSourceName) ?? ""
 
         lastfmEnabled = readBool(.lastfmEnabled, default: false)
         lastfmUsername = readString(.lastfmUsername) ?? ""
