@@ -258,7 +258,8 @@ private final class GzipSource: TarSource {
         let flags = fixed[3]
         if flags & 4 != 0 {
             guard let length = try handle.read(upToCount: 2), length.count == 2 else { throw TarArchive.Failure.truncated }
-            try handle.seek(toOffset: try handle.offset() + UInt64(length[0]) | UInt64(length[1]) << 8)
+            let extra = UInt64(length[0]) | UInt64(length[1]) << 8
+            try handle.seek(toOffset: try handle.offset() + extra)
         }
         for bit: UInt8 in [8, 16] where flags & bit != 0 {   // a zero-terminated name, then a comment
             while let byte = try handle.read(upToCount: 1), byte.count == 1, byte[0] != 0 {}
