@@ -136,42 +136,26 @@ private struct ArtworkDrift: View {
                                height: max(proxy.size.height / Self.reduction, 1))
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { timeline in
                 let time = elapsed + (started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0)
-                // One swell drives both what is already there (the whole backdrop breathes, most on a
-                // dark cover, whose colours have no light to add) and the region's own enlarged copy.
-                KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
-                    let intensity = min(1, max(0, amount))
-                    ZStack {
-                        Canvas { context, size in
-                            let resolved = context.resolve(Image(uiImage: tile))
-                            let zoom = 1 + ArtworkBassPulse.baseGrowth(gain: region?.gain ?? 1) * intensity
-                            for layer in ArtworkDriftLayers.at(size: size, time: time) {
-                                Self.paint(resolved, tile: tile.size, in: context, layer: layer,
-                                           zoom: zoom, about: region?.centroid ?? CGPoint(x: 0.5, y: 0.5))
-                            }
-                        }
-                        .frame(width: small.width, height: small.height)
-                        .blur(radius: Self.blurRadius / Self.reduction)
-                        .saturation(1.25)
-                        .brightness(-0.12)
-                        .scaleEffect(Self.reduction, anchor: .topLeading)
-                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                        .clipped()
-                        .opacity(Self.opacity)
-
-                        if let region, intensity > 0.002 {
-                            pulse(region, intensity: intensity, small: small, full: proxy.size, time: time)
+                ZStack {
+                    Canvas { context, size in
+                        let resolved = context.resolve(Image(uiImage: tile))
+                        for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                            Self.paint(resolved, tile: tile.size, in: context, layer: layer)
                         }
                     }
-                } keyframes: { _ in
-                    let peak = ArtworkBassPulse.peak(strength: ArtworkBassPulse.strength(of: beat))
-                    LinearKeyframe(peak, duration: ArtworkBassPulse.riseSeconds,
-                                   timingCurve: .bezier(startControlPoint: .init(x: 0.18, y: 0.72),
-                                                        endControlPoint: .init(x: 0.32, y: 1)))
-                    LinearKeyframe(0, duration: ArtworkBassPulse.fallSeconds,
-                                   timingCurve: .bezier(startControlPoint: .init(x: 0.24, y: 0.08),
-                                                        endControlPoint: .init(x: 0.36, y: 1)))
+                    .frame(width: small.width, height: small.height)
+                    .blur(radius: Self.blurRadius / Self.reduction)
+                    .saturation(1.25)
+                    .brightness(-0.12)
+                    .scaleEffect(Self.reduction, anchor: .topLeading)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    .clipped()
+                    .opacity(Self.opacity)
+
+                    if let region {
+                        pulse(region, small: small, full: proxy.size, time: time)
+                    }
                 }
-                .clipped()
             }
         }
         .onChange(of: playing, initial: true) { _, active in
@@ -185,48 +169,62 @@ private struct ArtworkDrift: View {
         }
     }
 
-    /// The cover's own colours at the region, enlarged by the beat's `intensity`. Drawn like the
-    /// layers, through the same filters and the same four turns and orbits at the layers' reduced
+    /// The cover's own colours at the region, enlarged on each `beat` and settling back. Drawn like
+    /// the layers, through the same filters and the same four turns and orbits at the layers' reduced
     /// size, so what grows is what is already there, on its part of the cover; only the region's
     /// soft mask lets it through.
     @ViewBuilder
-    private func pulse(_ region: ArtworkBassRegion, intensity: CGFloat, small: CGSize, full: CGSize, time: TimeInterval) -> some View {
-        let zoom = 1 + ArtworkBassPulse.growth * intensity
-        Canvas { context, size in
-            let resolved = context.resolve(Image(uiImage: tile))
-            for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
-                Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
-            }
-        }
-        .frame(width: small.width, height: small.height)
-        .blur(radius: Self.blurRadius / Self.reduction)
-        .saturation(1.25)
-        .brightness(-0.12)
-        .scaleEffect(Self.reduction, anchor: .topLeading)
-        .frame(width: full.width, height: full.height, alignment: .topLeading)
-        .clipped()
-        .opacity(min(0.9, ArtworkBassPulse.peakOpacity * region.weight * region.gain) * intensity)
-        .mask {
-            Canvas { context, size in
-                // A faint floor under the region, so the swell spreads over the whole
-                // backdrop and the region leads it, instead of one tight clump.
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(white: ArtworkBassPulse.spreadFloor))
-                let stages = ArtworkBassPulse.stages(intensity: intensity, count: region.masks.count)
-                let inner = context.resolve(Image(uiImage: region.masks[stages.lower]))
-                let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
-                var overlay = context
-                overlay.opacity = stages.blend
-                for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
-                    Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
-                    Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: region.centroid)
+    private func pulse(_ region: ArtworkBassRegion, small: CGSize, full: CGSize, time: TimeInterval) -> some View {
+        KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
+            let intensity = min(1, max(0, amount))
+            if intensity > 0.002 {
+                let zoom = 1 + ArtworkBassPulse.growth * intensity
+                Canvas { context, size in
+                    let resolved = context.resolve(Image(uiImage: tile))
+                    for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
+                        Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
+                    }
+                }
+                .frame(width: small.width, height: small.height)
+                .blur(radius: Self.blurRadius / Self.reduction)
+                .saturation(1.25)
+                .brightness(ArtworkBassPulse.brightness(gain: region.gain))
+                .scaleEffect(Self.reduction, anchor: .topLeading)
+                .frame(width: full.width, height: full.height, alignment: .topLeading)
+                .clipped()
+                .opacity(min(0.9, ArtworkBassPulse.peakOpacity * region.weight * region.gain) * intensity)
+                .mask {
+                    Canvas { context, size in
+                        // A faint floor under the region, so the swell spreads over the whole
+                        // backdrop and the region leads it, instead of one tight clump.
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(white: ArtworkBassPulse.spreadFloor))
+                        let stages = ArtworkBassPulse.stages(intensity: intensity, count: region.masks.count)
+                        let inner = context.resolve(Image(uiImage: region.masks[stages.lower]))
+                        let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
+                        var overlay = context
+                        overlay.opacity = stages.blend
+                        for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
+                            Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
+                            Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: region.centroid)
+                        }
+                    }
+                    .frame(width: small.width, height: small.height)
+                    .blur(radius: 110 / Self.reduction)
+                    .luminanceToAlpha()
+                    .scaleEffect(Self.reduction, anchor: .topLeading)
+                    .frame(width: full.width, height: full.height, alignment: .topLeading)
                 }
             }
-            .frame(width: small.width, height: small.height)
-            .blur(radius: 110 / Self.reduction)
-            .luminanceToAlpha()
-            .scaleEffect(Self.reduction, anchor: .topLeading)
-            .frame(width: full.width, height: full.height, alignment: .topLeading)
+        } keyframes: { _ in
+            let peak = ArtworkBassPulse.peak(strength: ArtworkBassPulse.strength(of: beat))
+            LinearKeyframe(peak, duration: ArtworkBassPulse.riseSeconds,
+                           timingCurve: .bezier(startControlPoint: .init(x: 0.18, y: 0.72),
+                                                endControlPoint: .init(x: 0.32, y: 1)))
+            LinearKeyframe(0, duration: ArtworkBassPulse.fallSeconds,
+                           timingCurve: .bezier(startControlPoint: .init(x: 0.24, y: 0.08),
+                                                endControlPoint: .init(x: 0.36, y: 1)))
         }
+        .clipped()
     }
 
     /// One layer of `image`, optionally enlarged by `zoom` about `about` (fractions of the tile).

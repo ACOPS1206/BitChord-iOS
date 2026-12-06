@@ -35,8 +35,9 @@ struct ArtworkBassRegion {
     static let side = 20
     /// How far past the region's own pixels (in 20×20 pixels) each stage reaches.
     static let radii: [Double] = [0, 0.425, 0.85, 1.275, 1.7]
-    /// Hues of fewer pixels than this are noise at the cover's edge, not regions.
-    static let minimumPixels = 4
+    /// Hues of fewer pixels than this are noise at the cover's edge, not regions. Two: hardly any
+    /// cover is one colour through and through, and a streak of red on a black one is the second.
+    static let minimumPixels = 2
 
     /// The region of `image`, or nil when it has no pixels to group.
     static func make(from image: UIImage) -> ArtworkBassRegion? {
@@ -323,13 +324,15 @@ enum ArtworkBassPulse {
     static let pollInterval = Duration.milliseconds(28)
     static let riseSeconds = 0.18
     static let fallSeconds = 1.12
-    /// How much the whole backdrop swells with the beat at full gain (a near-black cover), on top of
-    /// the region's own enlarged copy: a dark cover's colours have no light to add, so what shows
-    /// is the clouds themselves growing. 1 gain, a bright cover, grows nothing extra.
-    static let darkCoverGrowth: CGFloat = 0.10
+    /// How much brighter the enlarged copy is than the layers under it at the most gain
+    /// (the layers themselves are drawn at -0.12): near-black covers need the copy lit to show at all.
+    static let darkCoverBrightness = 0.08
+    static let layerBrightness = -0.12
 
-    static func baseGrowth(gain: CGFloat) -> CGFloat {
-        darkCoverGrowth * min(1, max(0, (gain - 1) / (ArtworkBassRegion.maximumGain - 1)))
+    /// The copy's brightness for a `gain` of 1 (a bright cover: as the layers) up to the cap.
+    static func brightness(gain: CGFloat) -> Double {
+        let share = Double(min(1, max(0, (gain - 1) / (ArtworkBassRegion.maximumGain - 1))))
+        return layerBrightness + (darkCoverBrightness - layerBrightness) * share
     }
 
     /// The enlarged copy's opacity at full swell, over the backdrop's own 0.34.
