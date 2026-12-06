@@ -2,8 +2,8 @@ import BitChordCore
 import SwiftUI
 
 // Ports the app's chrome: ui/components/{FrostedTopBar, TopFadeBlur, BottomFadeScrim,
-// SearchField, QueueActionNotice, ArtworkBackdrop}.kt. Android faked Apple's materials with a
-// haze library; SwiftUI's materials are the real thing.
+// QueueActionNotice, ArtworkBackdrop}.kt. Android faked Apple's materials with a haze library;
+// SwiftUI's materials are the real thing, and SearchField.kt is the system's own `.searchable`.
 
 /// A frosted bar background (FrostedTopBar.kt), or a solid one with "Reduce dynamic blur" on.
 struct FrostedBackground: View {
@@ -45,42 +45,6 @@ struct TopFadeScrim: View {
         .frame(height: height)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// The search field (SearchField.kt): magnifier, text, clear button; submit runs the search.
-struct SearchField: View {
-    @Binding var text: String
-    var prompt: String = L10n.searchHint
-    var focus: FocusState<Bool>.Binding
-    var onSubmit: () -> Void = {}
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: AppSymbol.search).foregroundStyle(.secondary)
-            TextField(prompt, text: $text)
-                .focused(focus)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit(onSubmit)
-                .accessibilityIdentifier("search.field")
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                    // Clearing is to type something else: focus and the keyboard stay (Android's
-                    // focusRequester.requestFocus() + keyboardController.show()).
-                    focus.wrappedValue = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.clearSearch)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

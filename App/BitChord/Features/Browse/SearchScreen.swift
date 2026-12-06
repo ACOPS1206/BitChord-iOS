@@ -5,8 +5,9 @@ import SwiftUI
 
 /// Search (ports ui/screens/SearchScreen.kt and its wiring in MainActivity.kt).
 ///
-/// The field and, once there are results, the filter pills (All, Songs, Videos, Albums, Artists,
-/// Playlists) stay pinned under the bar; everything else scrolls beneath them:
+/// The system search field sits in the navigation bar (`.searchable`); once there are results the
+/// filter pills (All, Songs, Videos, Albums, Artists, Playlists) stay pinned under it, and
+/// everything else scrolls beneath them:
 /// - while typing: up to three completions (tap to search one, the arrow to put it in the field
 ///   and keep typing), then a divider and live results;
 /// - with nothing searched: recent searches (up to 20, each removable, Clear for all), or a line
@@ -27,15 +28,10 @@ struct SearchScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                SearchField(text: queryBinding, focus: $fieldFocused) { search.submit() }
-                    .padding(.horizontal, BrowseMetrics.gutter)
-                    .padding(.bottom, 4)
-                if search.showsFilters {
-                    SearchFilterPills(filter: search.filter) { search.onFilterChange($0) }
-                }
+            if search.showsFilters {
+                SearchFilterPills(filter: search.filter) { search.onFilterChange($0) }
+                    .padding(.top, 4)
             }
-            .padding(.top, 4)
             ScrollViewReader { proxy in
                 ScrollView {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
@@ -48,6 +44,8 @@ struct SearchScreen: View {
                 .onChange(of: search.scrollResetTrigger) { _, _ in proxy.scrollTo(Self.topAnchor, anchor: .top) }
             }
         }
+        // The system's own search field (and its Liquid Glass on iOS 26), not a drawn one.
+        .modifier(SearchScreenSearchable(query: queryBinding, focus: $fieldFocused) { search.submit() })
         // Search has no big in-list heading to hand its title to — the field takes that space —
         // so the bar's title is always up, as on Android.
         .navigationTitle(L10n.search)
@@ -258,6 +256,43 @@ struct SearchScreen: View {
             pendingPlay = nil
         default:
             break
+        }
+    }
+}
+
+
+/// `.searchable` for the Search tab: the system field in the navigation bar, submit runs the
+/// search, and tapping the tab focuses it (iOS 18's `searchFocused`; iOS 17 has no way to ask, so
+/// there the field is a tap away). iOS 26 places and draws it as Liquid Glass; earlier systems keep
+/// it in the bar's drawer so it never hides on scroll.
+private struct SearchScreenSearchable: ViewModifier {
+    @Binding var query: String
+    var focus: FocusState<Bool>.Binding
+    let onSubmit: () -> Void
+
+    func body(content: Content) -> some View {
+        focusing(searchable(content))
+            .onSubmit(of: .search, onSubmit)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+    }
+
+    @ViewBuilder
+    private func searchable(_ content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.searchable(text: $query, prompt: L10n.searchHint)
+        } else {
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                               prompt: L10n.searchHint)
+        }
+    }
+
+    @ViewBuilder
+    private func focusing<Searchable: View>(_ view: Searchable) -> some View {
+        if #available(iOS 18.0, *) {
+            view.searchFocused(focus)
+        } else {
+            view
         }
     }
 }
