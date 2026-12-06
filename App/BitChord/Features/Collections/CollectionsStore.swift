@@ -82,21 +82,9 @@ final class CollectionsStore {
             // can't show is the hold or batch the tap needs said once, above the mini player
             // (MainActivity's `startDownload` toasts), through the store's own notice seam.
             // The queue this tap lands in is read before it: a hold it's in is the tap's story.
-            // A file of the local source has nothing to fetch (and no YouTube id to fetch it by); what
-            // Download keeps for it is its lyrics.
-            let local = songs.filter { LocalTrack.isLocalID($0.videoId) }
-            if !local.isEmpty {
-                Task { @MainActor in
-                    let saved = await model.saveLyrics(of: local)
-                    store.notify(LocalSourceText.lyricsSaved(saved, of: local.count),
-                                 saved > 0 ? AppSymbol.check : AppSymbol.error)
-                }
-            }
-            let remote = songs.filter { !LocalTrack.isLocalID($0.videoId) }
-            guard !remote.isEmpty else { return }
             let holding = model.downloads.isWaitingForWiFi
-            let outcome = model.downloads.download(remote, as: target)
-            if let line = DownloadNotice.make(for: outcome, requested: remote.count, queueHoldingForWiFi: holding) {
+            let outcome = model.downloads.download(songs, as: target)
+            if let line = DownloadNotice.make(for: outcome, requested: songs.count, queueHoldingForWiFi: holding) {
                 store.notify(line.message, line.symbol)
             }
         }

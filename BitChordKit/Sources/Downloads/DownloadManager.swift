@@ -128,6 +128,11 @@ public final class DownloadManager {
     public private(set) var networkStatus: NetworkStatus
     /// Supplies lyrics to embed; the Lyrics module is wired in by the app. Nil embeds none.
     @ObservationIgnored public var lyricsProvider: DownloadLyricsProvider?
+    /// Where a track of the local source (a music folder or archive) is on this device right now: its
+    /// file in the folder, or the copy unpacked from its archive. Nil, or throwing, when it isn't
+    /// there. The app wires this to `LocalSourceStore/playableURL(forVideoId:)`; without it such a
+    /// track fails like any other that has nothing to fetch it from.
+    @ObservationIgnored public var localFile: (@Sendable (Song) async throws -> URL?)?
     /// Told about a googlevideo refusal before the track is resolved again; see
     /// ``DownloadStreamRefusalHandler``.
     @ObservationIgnored public var refusalHandler: DownloadStreamRefusalHandler?
@@ -403,6 +408,11 @@ public final class DownloadManager {
         let song = job.song
         let store = library.store
 
+        if LocalTrack.isLocalID(song.videoId) {
+            try await performLocalCopy(original)
+            return
+        }
+
         let record: DownloadProgressRecord
         if let saved = job.progress {
             record = saved
@@ -519,6 +529,71 @@ public final class DownloadManager {
             // A terminated process keeps its part file: the next launch resumes into it.
             if !terminated { pendingFile.abort() }
             throw error
+        }
+    }
+
+    /// A track of the local source saved into the app, so it sits in Downloads like any other: the
+    /// file is copied from where it is (never moved or changed there), then given the lyrics and cover
+    /// a download carries. Nothing is fetched, so neither the network gate nor a resolver is involved.
+    private func performLocalCopy(_ original: DownloadJob) async throws {
+        let song = original.song
+        let store = library.store
+        guard let localFile, let source = try await localFile(song) else {
+            throw DownloadError("The file is no longer in the music folder")
+        }
+        let ext = source.pathExtension.lowercased()
+        guard !ext.isEmpty else { throw DownloadError("The file has no format to save it as") }
+        let name = fileName(for: song, extension: ext)
+        if let existing = store.existing(name: name) {
+            adopt(original, file: existing)
+            return
+        }
+        let wantsLyrics = MediaTagger.carriesTags(ext) && settings.syncedLyrics && !settings.lyricsSources.isEmpty
+        let provider = wantsLyrics ? lyricsProvider : nil
+        let timeout = configuration.lyricsTimeout
+        let lyricsTask = Task { await LyricsEmbedding.fetch(provider, track: song, timeout: timeout) }
+        let allowsMetered = !settings.wifiOnlyDownloads
+        let artworkTask = Task { [tagger] in await tagger.artwork(for: song, allowsMeteredNetwork: allowsMetered) }
+        defer {
+            lyricsTask.cancel()
+            artworkTask.cancel()
+        }
+        let pending = try store.begin(name: name, token: original.token)
+        do {
+            try await Self.copy(source, to: pending.partURL) { [weak self] fraction in
+                Task { @MainActor [weak self] in self?.setProgress(original, fraction) }
+            }
+            try Task.checkCancellation()
+            let lyrics = await lyricsTask.value
+            let artwork = await artworkTask.value
+            await tagger.embed(file: pending.partURL, track: song, extension: ext, lyrics: lyrics, artwork: artwork)
+            let artworkPath = tagger.persistArtwork(sourceUrl: song.thumbnailUrl, artwork: artwork)
+            try Task.checkCancellation()
+            guard isCurrent(original) else { throw CancellationError() }
+            let file = try pending.commit()
+            library.remember(asked: song, fetched: song, file: file, downloadFormat: ext == "flac" ? "FLAC" : nil, artworkPath: artworkPath)
+            session.done(song.videoId)
+            active.removeValue(forKey: song.videoId)
+            TrackLog.d("Downloads", "saved \(name) from the local source")
+        } catch {
+            if !terminated { pending.abort() }
+            throw error
+        }
+    }
+
+    /// Copies `source` over `destination` in 1 MB pieces, reporting how far it got.
+    private nonisolated static func copy(_ source: URL, to destination: URL, progress: @Sendable (Double) -> Void) async throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        let total = max(DownloadStore.fileSize(source), 1)
+        var written: Int64 = 0
+        while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty {
+            try Task.checkCancellation()
+            try output.write(contentsOf: chunk)
+            written += Int64(chunk.count)
+            progress(min(Double(written) / Double(total), 1))
         }
     }
 

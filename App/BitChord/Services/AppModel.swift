@@ -143,6 +143,11 @@ final class AppModel {
         )
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
+        // A track of the local source (a music folder or archive) is copied from where it is.
+        manager.localFile = { [weak self] song in
+            guard let self else { return nil }
+            return try await self.localSource.playableURL(forVideoId: song.videoId)
+        }
         return manager
     }()
 
@@ -610,7 +615,9 @@ final class AppModel {
         let store = localSource
         if let library = store.library, let track = library.track(forID: song.videoId), library.index.kind == .folder,
            let url = library.fileURL(of: track) {
-            return .file(url)
+            // The original is gone (the folder moved, the drive is off): a copy saved by Download plays.
+            if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { return .file(url) }
+            return savedFile(for: song) == nil ? .file(url) : nil
         }
         let videoId = song.videoId
         return .asset {
