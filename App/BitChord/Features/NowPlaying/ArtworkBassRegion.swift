@@ -5,13 +5,14 @@ import UIKit
 // adapted from LiquidTune (ACOPS1206/LiquidTune, App/ArtworkViews.swift); choosing the region is
 // BitChord's own.
 //
-// The cover is shrunk to 20×20 and its coloured pixels (saturated and bright enough to tell a hue)
-// are sorted into twenty-four colours: twelve hues, each muted or vivid, so a dusty beige and a
-// strong yellow are two. The two colours with the widest areas are chosen, always two. A cover that
-// has fewer than two (black and white, say) swells its darkest and its lightest parts instead, at
-// a lower strength. Of each chosen colour only its one long stretch is kept (the connected part
-// that is biggest and most drawn out, so a band beats a blob), which the player swells in its
-// biggest layer alone.
+// The cover is shrunk to 20×20 and its pixels are sorted into twenty-four colours (twelve hues,
+// each muted or vivid, so a dusty beige and a strong yellow are two; a pixel must be saturated and
+// bright enough to tell a hue) and one more, black (the very dark pixels). The two with the widest
+// areas are chosen, so a cover that is half shadow swells its shadow along with its widest colour.
+// A cover with fewer than two (black and white, say) swells its darker parts alone, at a lower
+// strength: the dark of a white cover breathes, the white does not. Of each chosen colour only its
+// one long stretch is kept (the connected part that is biggest and most drawn out, so a band beats
+// a blob), which the player swells in its biggest layer alone.
 //
 // The beat paints no colour of its own: the player draws the cover's own pixels again, over the
 // backdrop that already shows them, enlarged about the region's centre, so a colour that is already
@@ -114,13 +115,15 @@ struct ArtworkBassRegion {
     static let vividSaturation = 0.5
     /// Colours: twelve hues, muted (0…11) and vivid (12…23).
     static let colourCount = 24
+    /// Black (group 24): a pixel darker than this, whatever its hue, competes with the colours by area.
+    static let blackBrightness = 0.15
 
     /// Sorts the pixels into colours and picks the region (see the header). Nil when there is
     /// nothing to look at.
     static func analyse(rgba pixels: [UInt8], side: Int) -> Analysis? {
         guard pixels.count >= side * side * 4 else { return nil }
         struct Colour { var count = 0, red = 0, green = 0, blue = 0 }
-        var colours = [Colour](repeating: Colour(), count: colourCount)
+        var colours = [Colour](repeating: Colour(), count: colourCount + 1)
         var groups = [Int](repeating: -1, count: side * side)
         var opaque = 0
         for pixel in 0..<(side * side) {
@@ -132,6 +135,14 @@ struct ArtworkBassRegion {
             let green = min(255, Int(pixels[offset + 1]) * 255 / alpha)
             let blue = min(255, Int(pixels[offset + 2]) * 255 / alpha)
             let value = hsb(red: red, green: green, blue: blue)
+            if value.brightness < blackBrightness {
+                groups[pixel] = darkKey
+                colours[darkKey].count += 1
+                colours[darkKey].red += red
+                colours[darkKey].green += green
+                colours[darkKey].blue += blue
+                continue
+            }
             guard value.saturation >= minimumSaturation, value.brightness >= minimumBrightness else { continue }
             // Centred on zero, so the reds either side of the wrap are one hue.
             let colour = Int(value.hue * 12 + 0.5) % 12 + (value.saturation >= vividSaturation ? 12 : 0)
@@ -143,9 +154,11 @@ struct ArtworkBassRegion {
         }
         guard opaque > 0 else { return nil }
 
-        // The two widest colours, whatever their shares. A cover with fewer than two swells its
-        // dark and light parts instead.
-        let ranked = colours.enumerated().filter { $0.element.count >= minimumPixels }.sorted { $0.element.count > $1.element.count }
+        // The two widest colours (black among them), whatever their shares. A cover with fewer than
+        // two swells its dark parts alone.
+        let ranked = colours.enumerated()
+            .filter { $0.element.count >= ($0.offset == darkKey ? minimumExtremePixels : minimumPixels) }
+            .sorted { $0.element.count > $1.element.count }
         guard ranked.count >= 2 else { return extremes(rgba: pixels, side: side) }
         let chosen = [ranked[0].offset, ranked[1].offset]
         let keys = groups.map { chosen.contains($0) ? $0 : -1 }
@@ -154,19 +167,18 @@ struct ArtworkBassRegion {
                         red: widest.element.red, green: widest.element.green, blue: widest.element.blue)
     }
 
-    /// The group numbers of the dark and the light fallback regions (the colours are 0…23).
+    /// The group number of black, and of the dark fallback region (the colours are 0…23).
     static let darkKey = 24
-    static let lightKey = 25
     /// The fallback swells at this share of a colour's strength.
     static let extremesWeight: CGFloat = 0.7
-    /// A dark or light part must have at least this many pixels.
+    /// A black or dark part must have at least this many pixels.
     static let minimumExtremePixels = 8
-    /// And the cover must have at least this spread of brightness, or it is flat and has neither.
+    /// And the cover must have at least this spread of brightness, or it is flat and has no dark part.
     static let minimumContrast = 0.15
 
     /// For a cover with fewer than two colours: its darkest pixels (the darkest third, no brighter
-    /// than a dark grey) and its lightest (the lightest third, no darker than a mid grey) — two
-    /// regions where both have enough pixels, one where only one has. Nil when the cover is flat.
+    /// than a mid grey), alone, so the dark of a white cover swells and the white does not. Nil when
+    /// the cover is flat or has too few of them.
     static func extremes(rgba pixels: [UInt8], side: Int) -> Analysis? {
         var brightness = [Double?](repeating: nil, count: side * side)
         for pixel in 0..<(side * side) {
@@ -180,27 +192,16 @@ struct ArtworkBassRegion {
         }
         let seen = brightness.compactMap { $0 }.sorted()
         guard let lowest = seen.first, let highest = seen.last, highest - lowest >= minimumContrast else { return nil }
-        let darkLimit = min(0.35, seen[seen.count * 3 / 10] + 0.04)
-        let lightLimit = max(0.5, seen[seen.count * 7 / 10] - 0.04)
+        let limit = min(0.5, seen[seen.count * 3 / 10] + 0.04)
         var keys = [Int](repeating: -1, count: side * side)
-        var counts = [darkKey: 0, lightKey: 0]
+        var count = 0
         for pixel in 0..<(side * side) {
-            guard let value = brightness[pixel] else { continue }
-            if value <= darkLimit {
-                keys[pixel] = darkKey
-            } else if value >= lightLimit {
-                keys[pixel] = lightKey
-            } else {
-                continue
-            }
-            counts[keys[pixel], default: 0] += 1
+            guard let value = brightness[pixel], value <= limit else { continue }
+            keys[pixel] = darkKey
+            count += 1
         }
-        let chosen = [darkKey, lightKey].filter { counts[$0, default: 0] >= minimumExtremePixels }
-            .sorted { counts[$0, default: 0] > counts[$1, default: 0] }
-        guard !chosen.isEmpty else { return nil }
-        let kept = keys.map { chosen.contains($0) ? $0 : -1 }
-        return Analysis(keys: kept, groups: chosen, count: counts[chosen[0], default: 0],
-                        red: 0, green: 0, blue: 0, weight: extremesWeight)
+        guard count >= minimumExtremePixels else { return nil }
+        return Analysis(keys: keys, groups: [darkKey], count: count, red: 0, green: 0, blue: 0, weight: extremesWeight)
     }
 
     /// Where the region sits in the cover, as fractions (0…1) of its width and height: the mean of

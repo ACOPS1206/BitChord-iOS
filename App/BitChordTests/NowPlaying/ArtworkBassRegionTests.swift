@@ -54,32 +54,49 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(analysis.count, 300)
     }
 
-    func testOneColourAloneFallsBackToItsDarkAndLightParts() {
+    func testBlackCompetesWithTheColoursByArea() {
+        // 180 black, 120 red, 60 blue and a grey that is neither: the black and the red.
+        let cover = pixels { _, y in
+            y < 9 ? (10, 10, 10, 255) : y < 15 ? (200, 30, 30, 255) : y < 18 ? (30, 30, 220, 255) : (60, 60, 60, 255)
+        }
+        let analysis = region(cover)
+        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.darkKey, 12], "black is the widest, then the vivid red")
+        XCTAssertEqual(analysis.count, 180)
+        XCTAssertEqual(analysis.weight, 1)
+        // A little black is not a colour: 4 pixels of it against two real colours.
+        let speck = pixels { x, y in y == 0 && x < 4 ? (10, 10, 10, 255) : y < 10 ? (200, 30, 30, 255) : (30, 30, 220, 255) }
+        XCTAssertEqual(region(speck).groups.count, 2)
+        XCTAssertFalse(region(speck).groups.contains(ArtworkBassRegion.darkKey))
+    }
+
+    func testOneColourAloneFallsBackToItsDarkParts() {
         // Flat: nothing to swell.
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (200, 30, 30, 255) }, side: side))
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (90, 90, 90, 255) }, side: side))
-        // A red page with a black strip: one colour, so the black and the red's light part.
-        let strip = pixels { _, y in y < 4 ? (15, 15, 15, 255) : (200, 30, 30, 255) }
+        // A red page with a dark red strip (too light to be black): one colour, so the strip.
+        let strip = pixels { _, y in y < 4 ? (70, 30, 30, 255) : (200, 30, 30, 255) }
         let analysis = region(strip)
+        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.darkKey])
         XCTAssertEqual(analysis.weight, ArtworkBassRegion.extremesWeight)
-        XCTAssertTrue(analysis.groups.contains(ArtworkBassRegion.darkKey))
+        XCTAssertEqual(analysis.count, 80)
     }
 
-    func testABlackAndWhiteCoverSwellsItsDarkAndLightParts() {
-        // Black ink on a pale page: no hue to choose, so the black and the page are the two regions.
+    func testAWhiteCoverSwellsItsDarkPartAndNotTheWhite() {
+        // Black ink on a pale page: one candidate, so the dark part alone, faintly.
         let ink = pixels { x, y in y >= 14 ? (15, 15, 15, 255) : (225, 225, 225, 255) }
         let analysis = region(ink)
-        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.lightKey, ArtworkBassRegion.darkKey], "the wider first")
-        XCTAssertEqual(analysis.count, 280)
+        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.darkKey])
+        XCTAssertEqual(analysis.count, 120)
         XCTAssertEqual(analysis.weight, ArtworkBassRegion.extremesWeight)
         XCTAssertEqual(analysis.keys[19 * side], ArtworkBassRegion.darkKey)
-        XCTAssertEqual(analysis.keys[0], ArtworkBassRegion.lightKey)
-        // A colour pair is still chosen over these, at full strength.
-        let coloured = pixels { _, y in y < 16 ? (200, 30, 30, 255) : (30, 30, 220, 255) }
-        XCTAssertEqual(region(coloured).weight, 1)
-        // Five dark pixels are not a part: only the light one is left.
+        XCTAssertEqual(analysis.keys[0], -1, "the white is left alone")
+        // Greys with no black in them: the darker third.
+        let greys = pixels { x, _ in x < 8 ? (120, 120, 120, 255) : (230, 230, 230, 255) }
+        XCTAssertEqual(region(greys).groups, [ArtworkBassRegion.darkKey])
+        XCTAssertEqual(region(greys).count, 160)
+        // Five dark pixels are not a part.
         let speck = pixels { x, y in y == 0 && x < 5 ? (10, 10, 10, 255) : (200, 200, 200, 255) }
-        XCTAssertEqual(region(speck).groups, [ArtworkBassRegion.lightKey])
+        XCTAssertNil(ArtworkBassRegion.analyse(rgba: speck, side: side))
     }
 
     func testRedsEitherSideOfTheWrapAreOneHue() {
