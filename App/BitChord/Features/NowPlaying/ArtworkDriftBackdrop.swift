@@ -157,7 +157,7 @@ private struct ArtworkDrift: View {
                 let zoom = 1 + ArtworkBassPulse.growth * intensity * region.strength
                 Canvas { context, size in
                     let resolved = context.resolve(Image(uiImage: tile))
-                    for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                    for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
                         Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
                     }
                 }
@@ -179,7 +179,7 @@ private struct ArtworkDrift: View {
                         let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
                         var overlay = context
                         overlay.opacity = stages.blend
-                        for layer in ArtworkDriftLayers.at(size: size, time: time) {
+                        for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
                             Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
                             Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: region.centroid)
                         }

@@ -8,7 +8,8 @@ import UIKit
 // The cover is shrunk to 20×20 and its pixels are sorted into twelve hues. Each hue is scored by
 // how well it would show over the dark backdrop: vivid (saturated), neither dim nor washed out, and
 // big enough to read but not so big that it is the backdrop already. The best hue's pixels are the
-// region. A cover with no colour in it (black and white) uses its lightest part instead.
+// region, and of that only its one long stretch (the connected part that is biggest and most
+// drawn out, so a band beats a blob), which the player swells in its biggest layer alone. A cover with no colour in it (black and white) uses its lightest part instead.
 //
 // The beat paints no colour of its own: the player draws the cover's own pixels again, over the
 // backdrop that already shows them, enlarged about the region's centre, so a colour that is already
@@ -38,10 +39,12 @@ struct ArtworkBassRegion {
     static func make(from image: UIImage) -> ArtworkBassRegion? {
         guard let pixels = rgba(of: image, side: side),
               let analysis = analyse(rgba: pixels, side: side) else { return nil }
-        let distances = distances(keys: analysis.keys, matching: analysis.key, side: side)
+        // One part only: the long stretch of the chosen colour, not every patch of it.
+        let keys = dominantPart(keys: analysis.keys, matching: analysis.key, side: side)
+        let distances = distances(keys: keys, matching: analysis.key, side: side)
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
-        return ArtworkBassRegion(centroid: centroid(keys: analysis.keys, matching: analysis.key, side: side), strength: analysis.key == lightKey ? neutralStrength : 1, masks: masks)
+        return ArtworkBassRegion(centroid: centroid(keys: keys, matching: analysis.key, side: side), strength: analysis.key == lightKey ? neutralStrength : 1, masks: masks)
     }
 
     // MARK: Pixels
@@ -184,6 +187,52 @@ struct ArtworkBassRegion {
         let y = matches.reduce(0.0) { $0 + Double($1 / side) + 0.5 }
         let count = Double(matches.count) * Double(side)
         return CGPoint(x: x / count, y: y / count)
+    }
+
+    /// `keys` with only one connected part of group `key` kept: the one that is both big and long,
+    /// size times how stretched it is (the ratio of its spread along its long axis to across it,
+    /// from 1 for a round patch to 4 for a streak), so a band across the cover beats a blob of the
+    /// same size. The rest is set to -1.
+    static func dominantPart(keys: [Int], matching key: Int, side: Int) -> [Int] {
+        var seen = [Bool](repeating: false, count: keys.count)
+        var best: (pixels: [Int], score: Double)?
+        for start in keys.indices where keys[start] == key && !seen[start] {
+            var part: [Int] = []
+            var stack = [start]
+            seen[start] = true
+            while let index = stack.popLast() {
+                part.append(index)
+                let x = index % side, y = index / side
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let nx = x + dx, ny = y + dy
+                    guard nx >= 0, nx < side, ny >= 0, ny < side else { continue }
+                    let next = ny * side + nx
+                    if keys[next] == key, !seen[next] { seen[next] = true; stack.append(next) }
+                }
+            }
+            let score = Double(part.count) * stretch(of: part, side: side)
+            if score > (best?.score ?? 0) { best = (part, score) }
+        }
+        guard let best else { return keys }
+        var kept = [Int](repeating: -1, count: keys.count)
+        for index in best.pixels { kept[index] = key }
+        return kept
+    }
+
+    /// How stretched a set of pixels is: 1 (round) to 4 (a streak).
+    static func stretch(of pixels: [Int], side: Int) -> Double {
+        let n = Double(pixels.count)
+        guard n > 1 else { return 1 }
+        let xs = pixels.map { Double($0 % side) }, ys = pixels.map { Double($0 / side) }
+        let mx = xs.reduce(0, +) / n, my = ys.reduce(0, +) / n
+        // A pixel is a unit square: 1/12 of spread of its own, so a single row is not infinitely thin.
+        let vxx = zip(xs, xs).reduce(0) { $0 + ($1.0 - mx) * ($1.1 - mx) } / n + 1.0 / 12
+        let vyy = zip(ys, ys).reduce(0) { $0 + ($1.0 - my) * ($1.1 - my) } / n + 1.0 / 12
+        let vxy = zip(xs, ys).reduce(0) { $0 + ($1.0 - mx) * ($1.1 - my) } / n
+        let mean = (vxx + vyy) / 2
+        let spread = ((vxx - vyy) * (vxx - vyy) / 4 + vxy * vxy).squareRoot()
+        let ratio = ((mean + spread) / max(mean - spread, 1e-9)).squareRoot()
+        return min(max(ratio, 1), 4)
     }
 
     /// Each pixel's distance, in pixels, to the nearest pixel of group `key`.
