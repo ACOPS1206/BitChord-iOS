@@ -353,6 +353,17 @@
           }
         }
       }
+    },
+    "offline_saves_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline mode, kept songs and lyrics"
+          }
+        }
+      }
     }
   }
 }

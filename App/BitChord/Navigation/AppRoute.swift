@@ -114,6 +114,7 @@ enum AppRoute: Hashable {
         if browseId == LocalBrowseID.smb { return .networkLibrary(.smb) }
         if browseId == LocalBrowseID.webDAV { return .networkLibrary(.webDAV) }
         if browseId == LocalBrowseID.offlineBackup { return .offlineBackup }
+        if browseId == LocalBrowseID.offlineSaves { return .offlineSaves }
         // The device folders are read back out of `LocalFolder.browseId`, so this and the
         // destination's folder can't disagree.
         if let folder = LocalFolder(browseId: browseId) { return .folder(folder) }

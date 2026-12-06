@@ -37,6 +37,8 @@ public enum LocalBrowseID {
     public static let playlistPrefix = "local:playlist:"
     /// Offline backup: everything already whole on this device.
     public static let offlineBackup = "local:offline"
+    /// Offline storage (iOS only): offline mode and what is kept for it.
+    public static let offlineSaves = "local:offline-saves"
     /// The WebDAV library root.
     public static let webDAV = "local:webdav"
     /// The SMB library root.
