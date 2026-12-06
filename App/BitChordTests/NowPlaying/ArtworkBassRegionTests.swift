@@ -69,6 +69,24 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertFalse(region(speck).groups.contains(ArtworkBassRegion.darkKey))
     }
 
+    func testABlackPartOfAtLeastATenthSwellsEvenWhenTwoColoursAreWider() {
+        // A sunset over a skyline: 160 orange, 120 yellow, 60 black (15%), the rest grey. The black is
+        // narrower than both colours and still takes the second place.
+        let sunset = pixels { _, y in
+            y < 8 ? (230, 120, 20, 255) : y < 14 ? (240, 210, 40, 255) : y < 17 ? (10, 10, 10, 255) : (60, 60, 60, 255)
+        }
+        let analysis = region(sunset)
+        XCTAssertEqual(analysis.groups.count, 2)
+        XCTAssertTrue(analysis.groups.contains(ArtworkBassRegion.darkKey))
+        XCTAssertEqual(analysis.groups[0], 13, "the widest colour is still first")
+        // A thin dark edge (a twentieth) is not a part to swell: the two widest colours stay.
+        let edge = pixels { _, y in
+            y < 10 ? (230, 120, 20, 255) : y < 19 ? (240, 210, 40, 255) : (10, 10, 10, 255)
+        }
+        XCTAssertEqual(region(edge).groups.count, 2)
+        XCTAssertFalse(region(edge).groups.contains(ArtworkBassRegion.darkKey))
+    }
+
     func testAFaintStreakOfColourOnABlackCoverIsTheSecondColour() {
         // Black, white eyes and three pixels of red: black and the red, not black alone.
         let cover = pixels { x, y in

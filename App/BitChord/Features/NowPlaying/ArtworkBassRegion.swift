@@ -8,7 +8,9 @@ import UIKit
 // The cover is shrunk to 20×20 and its pixels are sorted into twenty-four colours (twelve hues,
 // each muted or vivid, so a dusty beige and a strong yellow are two; a pixel must be saturated and
 // bright enough to tell a hue) and one more, black (the very dark pixels). The two with the widest
-// areas are chosen, so a cover that is half shadow swells its shadow along with its widest colour.
+// areas are chosen, so a cover that is half shadow swells its shadow along with its widest colour;
+// and a cover with a tenth or more of it black swells that black whatever the colours' areas, in
+// place of the second colour.
 // A cover with fewer than two (black and white, say) swells its darker parts alone, at a lower
 // strength: the dark of a white cover breathes, the white does not. Of each chosen colour only its
 // one long stretch is kept (the connected part that is biggest and most drawn out, so a band beats
@@ -233,12 +235,23 @@ struct ArtworkBassRegion {
             .filter { $0.element.count >= ($0.offset == darkKey ? minimumExtremePixels : minimumPixels) }
             .sorted { $0.element.count > $1.element.count }
         guard ranked.count >= 2 else { return extremes(rgba: pixels, side: side) }
-        let chosen = [ranked[0].offset, ranked[1].offset]
+        var chosen = [ranked[0].offset, ranked[1].offset]
+        // A cover with a real black part (a skyline, a night sky) swells it even when two colours
+        // are wider: black takes the second place, so the dark part of the cover grows with the
+        // beat instead of only the lit colours around it.
+        if !chosen.contains(darkKey), colours[darkKey].count * guaranteedBlackShare >= opaque,
+           colours[darkKey].count >= minimumExtremePixels {
+            chosen[1] = darkKey
+        }
         let keys = groups.map { chosen.contains($0) ? $0 : -1 }
         let widest = ranked[0]
         return Analysis(keys: keys, groups: chosen, count: widest.element.count,
                         red: widest.element.red, green: widest.element.green, blue: widest.element.blue)
     }
+
+    /// Black with at least one in this many of the cover's pixels always swells, even when two
+    /// colours are wider (one in ten: 40 of the 400).
+    static let guaranteedBlackShare = 10
 
     /// The group number of black, and of the dark fallback region (the colours are 0…23).
     static let darkKey = 24
