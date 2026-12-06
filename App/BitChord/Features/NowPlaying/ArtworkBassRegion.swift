@@ -26,6 +26,9 @@ struct ArtworkBassRegion {
     let centroid: CGPoint
     /// How much of the full swell this region gets: 1 for a colour, less for the dark fallback.
     var weight: CGFloat = 1
+    /// More swell for a dark cover, whose own colours add next to no light: 1 for a bright one (a
+    /// mean brightness of `brightEnough` or more), rising to `maximumGain` for a near-black one.
+    var gain: CGFloat = 1
     /// The region's mask at each growth stage, smallest first. Square, whatever the cover's shape.
     let masks: [UIImage]
 
@@ -51,7 +54,25 @@ struct ArtworkBassRegion {
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
         return ArtworkBassRegion(centroid: centroid(keys: keys, matching: 0, side: side),
-                                 weight: analysis.weight, masks: masks)
+                                 weight: analysis.weight, gain: gain(for: pixels, side: side), masks: masks)
+    }
+
+    static let brightEnough = 0.35
+    static let maximumGain: CGFloat = 2.2
+
+    /// How much stronger the swell is for a cover this dark (see `ArtworkBassRegion.gain`).
+    static func gain(for pixels: [UInt8], side: Int) -> CGFloat {
+        var total = 0.0, seen = 0.0
+        for pixel in 0..<(side * side) where pixel * 4 + 3 < pixels.count && pixels[pixel * 4 + 3] >= 192 {
+            let alpha = Int(pixels[pixel * 4 + 3])
+            let red = min(255, Int(pixels[pixel * 4]) * 255 / alpha)
+            let green = min(255, Int(pixels[pixel * 4 + 1]) * 255 / alpha)
+            let blue = min(255, Int(pixels[pixel * 4 + 2]) * 255 / alpha)
+            total += Double(max(red, green, blue)) / 255
+            seen += 1
+        }
+        guard seen > 0 else { return 1 }
+        return min(maximumGain, max(1, CGFloat(brightEnough / max(total / seen, 0.05))))
     }
 
     // MARK: Pixels
@@ -302,6 +323,17 @@ enum ArtworkBassPulse {
     static let pollInterval = Duration.milliseconds(28)
     static let riseSeconds = 0.18
     static let fallSeconds = 1.12
+    /// How much brighter the enlarged copy is than the layers under it at the most gain
+    /// (the layers themselves are drawn at -0.12): near-black covers need the copy lit to show at all.
+    static let darkCoverBrightness = 0.08
+    static let layerBrightness = -0.12
+
+    /// The copy's brightness for a `gain` of 1 (a bright cover: as the layers) up to the cap.
+    static func brightness(gain: CGFloat) -> Double {
+        let share = Double(min(1, max(0, (gain - 1) / (ArtworkBassRegion.maximumGain - 1))))
+        return layerBrightness + (darkCoverBrightness - layerBrightness) * share
+    }
+
     /// The enlarged copy's opacity at full swell, over the backdrop's own 0.34.
     static let peakOpacity = 0.42
     /// How much bigger the region's colours grow at full swell (1 + this).
