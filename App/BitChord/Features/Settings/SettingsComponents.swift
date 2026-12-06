@@ -1,3 +1,4 @@
+import BitChordCore
 import SwiftUI
 import UIKit
 
@@ -403,6 +404,7 @@ struct SettingsGroup<Content: View>: View {
             // Android's row padding: 16 either side, 12 above and below a 28 pt line (52 pt rows).
             content()
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                .modifier(SettingsGlassRows())
         } header: {
             Group {
                 if let header {
@@ -463,6 +465,24 @@ struct SearchFieldRedraw: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             SearchFieldRedraw.redraw(in: navigationController)
+        }
+    }
+}
+
+/// The cards of a Settings page as Liquid Glass on iOS 26 and later: each row's background is a
+/// glass pane, and the list clips the run of them to the card's rounded corners. Before iOS 26, or
+/// with "Reduce dynamic blur" on, the list's own card colour stays. (Glass is otherwise kept for
+/// controls that float over content; Settings is the one place it is spent on the content itself,
+/// at the listener's request.)
+private struct SettingsGlassRows: ViewModifier {
+    @Environment(AppSettings.self) private var settings: AppSettings?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), settings?.reduceDynamicBlur != true {
+            content.listRowBackground(Rectangle().fill(.clear).glassEffect(.regular, in: Rectangle()))
+        } else {
+            content
         }
     }
 }
