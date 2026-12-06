@@ -11,8 +11,8 @@ import Theming
 /// The page paints itself in the artwork's colours: the wash behind everything, the sleeve across
 /// the top running up under the bar, and glass across the join so the two read as one surface.
 /// Under the sleeve: the title, the credit (tap → the artist), the metadata line and the circles —
-/// save to library (signed in, where YouTube offers it), Shuffle, Play, search this list, More (the
-/// release's actions sheet). Then the About block (albums), the track list — filtered live by the
+/// save to library (signed in, where YouTube offers it), Shuffle, Play, More (the release's actions
+/// sheet, which also holds "Search this list"). Then the About block (albums), the track list — filtered live by the
 /// search field, reordered by the bar's sort button, album rows numbered by the sleeve — and a
 /// playlist's Suggested songs with their add buttons.
 struct AlbumPlaylistScreen: View {
@@ -298,14 +298,12 @@ struct AlbumPlaylistScreen: View {
         }
     }
 
-    /// Every release action is a circle; five of them come down a size so the row stays inside the
-    /// header's gutter.
+    /// Every release action is a circle: Shuffle, Play and More, with save to library ahead of them
+    /// where YouTube offers it. Search this list is in More, as on a playlist.
     private func actionRow(page: DetailPage, songs: [Song]) -> some View {
         let library = store.service.isSignedIn ? page.library : nil
-        let circles = (library == nil ? 0 : 1) + 3
-        let full = circles >= 4
-        let size: CGFloat = full ? 46 : 50
-        return HStack(spacing: full ? 8 : 10) {
+        let size: CGFloat = 50
+        return HStack(spacing: 10) {
             if let library {
                 // A tick, not a filled plus: the pair reads "not yet / done", which is the state.
                 CircleIconButton(symbol: library.saved ? AppSymbol.check : AppSymbol.plus,
@@ -319,10 +317,6 @@ struct AlbumPlaylistScreen: View {
             }
             PlayPill(iconOnly: true, size: size) {
                 player.play(songs, startAt: 0, source: source(page))
-            }
-            CircleIconButton(symbol: searching ? AppSymbol.close : AppSymbol.search,
-                             label: searching ? L10n.closeSearch : L10n.searchThisList, size: size, identifier: "detail.search") {
-                if searching { closeSearch() } else { searching = true }
             }
             CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
                 openPageMenu(page: page, songs: songs)
@@ -434,8 +428,8 @@ struct AlbumPlaylistScreen: View {
 
     private func openPageMenu(page: DetailPage, songs: [Song]) {
         store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page) })
-        // A playlist's search circle lives in this menu.
-        store.pageSearch = page.type == .playlist ? { searching = true } : nil
+        // The page's search lives in this menu, for an album as for a playlist.
+        store.pageSearch = { searching = true }
         model.router.present(.browseActions(BrowseItem(browseId: browseId, title: page.title, subtitle: page.subtitle,
                                                        thumbnailUrl: page.thumbnailUrl, type: page.type)))
     }
