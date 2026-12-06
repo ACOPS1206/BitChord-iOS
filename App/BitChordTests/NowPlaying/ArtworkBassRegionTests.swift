@@ -82,6 +82,35 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(analysis.weight, 1)
     }
 
+    func testAThinStreakIsNotLostInTheBlackAroundIt() {
+        // A black cover, 80 pixels square: two red streaks 1 pixel wide and 8 tall, which an average of
+        // each 4 by 4 cell would turn into near-black (a quarter of the cell is red at most).
+        let wide = side * ArtworkBassRegion.fineFactor
+        var fine = [UInt8]()
+        for y in 0..<wide {
+            for x in 0..<wide {
+                let streak = (x == 10 || x == 11 || x == 50 || x == 51) && y >= 30 && y < 46
+                fine += streak ? [210, 30, 20, 255] : [4, 6, 12, 255]
+            }
+        }
+        let analysis = try! XCTUnwrap(ArtworkBassRegion.analyse(rgba: ArtworkBassRegion.coarsen(fine: fine, side: side), side: side))
+        XCTAssertEqual(analysis.groups, [ArtworkBassRegion.darkKey, 12], "black, and the red that the average would have lost")
+        XCTAssertGreaterThan(analysis.keys.filter { $0 == 12 }.count, 3)
+    }
+
+    func testCellsKeepTheirOwnColourNotAnAverage() {
+        let wide = side * ArtworkBassRegion.fineFactor
+        // Half red, half blue, 80 pixels square: each side keeps its colour; the seam is not a purple.
+        var fine = [UInt8]()
+        for _ in 0..<wide { for x in 0..<wide { fine += x < wide / 2 ? [200, 20, 20, 255] : [20, 20, 200, 255] } }
+        let coarse = ArtworkBassRegion.coarsen(fine: fine, side: side)
+        XCTAssertEqual(Array(coarse[0..<4]), [200, 20, 20, 255])
+        XCTAssertEqual(Array(coarse[(side - 1) * 4..<(side * 4)]), [20, 20, 200, 255])
+        // See-through stays clear; too little data is all clear.
+        XCTAssertEqual(ArtworkBassRegion.coarsen(fine: [UInt8](repeating: 0, count: wide * wide * 4), side: side).filter { $0 != 0 }.count, 0)
+        XCTAssertEqual(ArtworkBassRegion.coarsen(fine: [1, 2, 3, 4], side: side).filter { $0 != 0 }.count, 0)
+    }
+
     func testOneColourAloneFallsBackToItsDarkParts() {
         // Flat: nothing to swell.
         XCTAssertNil(ArtworkBassRegion.analyse(rgba: pixels { _, _ in (200, 30, 30, 255) }, side: side))

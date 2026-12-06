@@ -41,8 +41,8 @@ struct ArtworkBassRegion {
 
     /// The region of `image`, or nil when it has no pixels to group.
     static func make(from image: UIImage) -> ArtworkBassRegion? {
-        guard let pixels = rgba(of: image, side: side),
-              let analysis = analyse(rgba: pixels, side: side) else { return nil }
+        guard let fine = rgba(of: image, side: side * fineFactor),
+              let analysis = analyse(rgba: coarsen(fine: fine, side: side), side: side) else { return nil }
         // One part of each chosen colour only: its long stretch, not every patch of it. Both parts
         // are then one region, marked 0.
         var keys = [Int](repeating: -1, count: analysis.keys.count)
@@ -55,7 +55,7 @@ struct ArtworkBassRegion {
         let masks = radii.compactMap { maskImage(bytes: maskBytes(distances: distances, radius: $0), side: side) }
         guard masks.count == radii.count else { return nil }
         return ArtworkBassRegion(centroid: centroid(keys: keys, matching: 0, side: side),
-                                 weight: analysis.weight, gain: gain(for: pixels, side: side), masks: masks)
+                                 weight: analysis.weight, gain: gain(for: fine, side: side * fineFactor), masks: masks)
     }
 
     static let brightEnough = 0.35
@@ -140,6 +140,68 @@ struct ArtworkBassRegion {
     /// Black (group 24): a pixel darker than this, whatever its hue, competes with the colours by area.
     static let blackBrightness = 0.15
 
+    /// Which colour a pixel is: 0…23 for a hue, `darkKey` for black, nil for a grey or a pale one.
+    static func group(red: Int, green: Int, blue: Int) -> Int? {
+        let value = hsb(red: red, green: green, blue: blue)
+        if value.brightness < blackBrightness { return darkKey }
+        guard value.saturation >= minimumSaturation, value.brightness >= minimumBrightness else { return nil }
+        // Centred on zero, so the reds either side of the wrap are one hue.
+        return Int(value.hue * 12 + 0.5) % 12 + (value.saturation >= vividSaturation ? 12 : 0)
+    }
+
+    /// The cover is looked at four times finer than it is grouped, and each cell of the 20×20 takes
+    /// the colour a few of its fine pixels agree on. Plain averaging lost a thin streak of red on a
+    /// black cover into the black around it; this keeps it as a cell of red.
+    static let fineFactor = 4
+    /// Fine pixels of one colour (of 16 to a cell) that make a cell that colour, even among black.
+    static let cellVotes = 3
+
+    /// `fine` (RGBA, `side * fineFactor` square) reduced to `side` square by the vote above: a cell
+    /// is the colour with at least `cellVotes` of its pixels (the most of them), else black where
+    /// half are black, else the plain average of its pixels. Mostly see-through cells stay clear.
+    static func coarsen(fine: [UInt8], side: Int) -> [UInt8] {
+        let factor = fineFactor, wide = side * factor
+        var out = [UInt8](repeating: 0, count: side * side * 4)
+        guard fine.count >= wide * wide * 4 else { return out }
+        for cy in 0..<side {
+            for cx in 0..<side {
+                var counts = [Int](repeating: 0, count: colourCount + 1)
+                var sums = [[Int]](repeating: [0, 0, 0], count: colourCount + 1)
+                var total = [0, 0, 0]
+                var opaque = 0
+                for j in 0..<factor {
+                    for i in 0..<factor {
+                        let offset = ((cy * factor + j) * wide + cx * factor + i) * 4
+                        let alpha = Int(fine[offset + 3])
+                        guard alpha >= 192 else { continue }
+                        let channels = [min(255, Int(fine[offset]) * 255 / alpha),
+                                        min(255, Int(fine[offset + 1]) * 255 / alpha),
+                                        min(255, Int(fine[offset + 2]) * 255 / alpha)]
+                        opaque += 1
+                        for k in 0..<3 { total[k] += channels[k] }
+                        if let colour = group(red: channels[0], green: channels[1], blue: channels[2]) {
+                            counts[colour] += 1
+                            for k in 0..<3 { sums[colour][k] += channels[k] }
+                        }
+                    }
+                }
+                guard opaque * 2 >= factor * factor else { continue }
+                var pick: Int?
+                var most = cellVotes - 1
+                for colour in 0..<colourCount where counts[colour] > most {
+                    most = counts[colour]
+                    pick = colour
+                }
+                if pick == nil, counts[darkKey] * 2 >= factor * factor { pick = darkKey }
+                let (members, channels) = pick.map { (counts[$0], sums[$0]) } ?? (opaque, total)
+                let offset = (cy * side + cx) * 4
+                for k in 0..<3 { out[offset + k] = UInt8(channels[k] / max(members, 1)) }
+                out[offset + 3] = 255
+            }
+        }
+        return out
+    }
+
     /// Sorts the pixels into colours and picks the region (see the header). Nil when there is
     /// nothing to look at.
     static func analyse(rgba pixels: [UInt8], side: Int) -> Analysis? {
@@ -156,18 +218,7 @@ struct ArtworkBassRegion {
             let red = min(255, Int(pixels[offset]) * 255 / alpha)
             let green = min(255, Int(pixels[offset + 1]) * 255 / alpha)
             let blue = min(255, Int(pixels[offset + 2]) * 255 / alpha)
-            let value = hsb(red: red, green: green, blue: blue)
-            if value.brightness < blackBrightness {
-                groups[pixel] = darkKey
-                colours[darkKey].count += 1
-                colours[darkKey].red += red
-                colours[darkKey].green += green
-                colours[darkKey].blue += blue
-                continue
-            }
-            guard value.saturation >= minimumSaturation, value.brightness >= minimumBrightness else { continue }
-            // Centred on zero, so the reds either side of the wrap are one hue.
-            let colour = Int(value.hue * 12 + 0.5) % 12 + (value.saturation >= vividSaturation ? 12 : 0)
+            guard let colour = group(red: red, green: green, blue: blue) else { continue }
             groups[pixel] = colour
             colours[colour].count += 1
             colours[colour].red += red
