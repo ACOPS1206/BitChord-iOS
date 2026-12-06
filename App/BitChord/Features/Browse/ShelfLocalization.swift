@@ -16,6 +16,15 @@ enum ShelfLocalization {
     static func title(_ title: String) -> String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if matches(trimmed, "Recents", "Recently played", "Gần đây", "最近") { return L10n.shelfRecents }
+        // The Jellyfin source's own shelves (JellyfinMusicLibrary), which YouTube never names.
+        if matches(trimmed, "Recently added") { return JellyfinText.shelfRecentlyAdded }
+        if matches(trimmed, "Favorite songs") { return JellyfinText.shelfFavoriteSongs }
+        if matches(trimmed, "Most played") { return JellyfinText.shelfMostPlayed }
+        if matches(trimmed, "Albums to explore") { return JellyfinText.shelfAlbumsToExplore }
+        if matches(trimmed, "Favorite albums") { return JellyfinText.shelfFavoriteAlbums }
+        if matches(trimmed, "Appears on") { return JellyfinText.shelfAppearsOn }
+        if matches(trimmed, "Genres") { return JellyfinText.shelfGenres }
+        if matches(trimmed, "Songs") { return L10n.songs }
         if matches(trimmed, "Playlists", "Danh sách phát", "再生リスト") { return L10n.playlists }
         if matches(trimmed, "Albums", "Album", "アルバム") { return L10n.albums }
         if matches(trimmed, "Artists", "Nghệ sĩ", "アーティスト") { return L10n.artists }

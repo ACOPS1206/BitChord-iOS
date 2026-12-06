@@ -255,6 +255,16 @@ final class PlaybackQueueControllerTests: XCTestCase {
         XCTAssertEqual(controller.clearUserQueue(), .ignored)
     }
 
+    func testClearingTheHistoryDropsWhatIsBehindThePlayingEntryAndNothingElse() {
+        controller.setItems([testSong("h1"), testSong("h2"), testSong("now"), testSong("u1", tier: .userQueue), testSong("c1")], startIndex: 2)
+        recorder.reset()
+        XCTAssertEqual(controller.clearHistory(), .done)
+        XCTAssertEqual(controller.state.ids, ["now", "u1", "c1"])
+        XCTAssertEqual(controller.state.currentIndex, 0)
+        XCTAssertTrue(recorder.changes.isEmpty, "the playing entry is the same one: nothing restarts")
+        XCTAssertEqual(controller.clearHistory(), .ignored, "nothing left behind it")
+    }
+
     // MARK: Skipping and repeat
 
     func testNextAndPreviousRespectRepeatMode() {
@@ -399,6 +409,7 @@ final class PlaybackQueueControllerTests: XCTestCase {
         XCTAssertEqual(controller.removeFromQueue(at: 1), .refusedByHost)
         XCTAssertEqual(controller.moveInQueue(from: 1, to: 2), .refusedByHost)
         XCTAssertEqual(controller.clearUserQueue(), .refusedByHost)
+        XCTAssertEqual(controller.clearHistory(), .refusedByHost)
         XCTAssertEqual(controller.skipToNext(), .refusedByHost)
         XCTAssertEqual(controller.skipToPrevious(), .refusedByHost)
         XCTAssertEqual(controller.state, before)

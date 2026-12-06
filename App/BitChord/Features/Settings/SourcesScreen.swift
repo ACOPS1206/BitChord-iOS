@@ -89,10 +89,25 @@ struct SourcesList: View {
                     .moveDisabled(true)
             }
 
+            // Which service the whole app shows: Home, Explore, Search, Library, History and the
+            // album / artist / playlist pages read one at a time. Not part of the ranking above,
+            // which only orders where a YouTube Music song's audio is found.
+            SettingsGroup(header: JellyfinText.musicSource, footer: JellyfinText.musicSourceFooter) {
+                Picker(JellyfinText.musicSource, selection: $settings.musicSource) {
+                    ForEach(CatalogSource.allCases) { source in
+                        Text(source == .jellyfin ? JellyfinText.musicSourceJellyfin : JellyfinText.musicSourceYouTubeMusic).tag(source)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .sensoryFeedback(.selection, trigger: settings.musicSource)
+                .accessibilityIdentifier("sources.musicSource")
+            }
+
             // Personal libraries rather than catalogues: they hold the listener's own files and
             // take no part in the ranking above.
             RemoteLibrarySection(kind: .webDAV, tester: tester) { editingLibrary = .webDAV }
             RemoteLibrarySection(kind: .smb, tester: tester) { editingLibrary = .smb }
+            RemoteLibrarySection(kind: .jellyfin, tester: tester) { editingLibrary = .jellyfin }
 
             SettingsGroup(header: L10n.sourceMatching, footer: L10n.upgradeLengthSlackFooter) {
                 SettingsSliderRow(
@@ -332,7 +347,7 @@ struct AddonEditorSheet: View {
     }
 }
 
-/// The WebDAV / SMB server editor (MainActivity.kt's `ServerEditorHost`): fields opening on the
+/// The WebDAV / SMB / Jellyfin server editor (MainActivity.kt's `ServerEditorHost`): fields opening on the
 /// saved values, Test against what is typed, Save stores it.
 struct ServerEditorSheet: View {
     let kind: RemoteLibraryKind
@@ -438,7 +453,7 @@ private struct EditorStatus: View {
 // MARK: - Live connection tests
 
 extension AppModel {
-    /// Tests a WebDAV server or SMB share with the given editor values (in `RemoteLibraryKind.fields`
+    /// Tests a WebDAV server, SMB share or Jellyfin server with the given editor values (in `RemoteLibraryKind.fields`
     /// order), through the same clients the libraries use.
     func testRemoteLibrary(_ kind: RemoteLibraryKind, _ values: [String]) async throws {
         let v = values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -449,6 +464,9 @@ extension AppModel {
         case .smb:
             let credentials = SmbCredentials(host: v[0], share: v[1], basePath: v[2], username: v[3], password: values[4])
             try await SmbClient(credentials: credentials, pool: smbPool(for: credentials)).testConnection()
+        case .jellyfin:
+            let credentials = JellyfinCredentials(url: v[0], username: v[1], password: values[2])
+            try await JellyfinRepository(credentials: credentials, client: JellyfinClient()).testConnection()
         }
     }
 }

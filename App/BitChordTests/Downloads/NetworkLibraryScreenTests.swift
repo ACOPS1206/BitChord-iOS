@@ -79,6 +79,26 @@ final class NetworkLibraryScreenTests: XCTestCase {
         XCTAssertFalse(LocalMusicState(isDownloads: false).hold(track, fromDrillDown: false))
     }
 
+    /// A Jellyfin page draws like the other libraries': rows with the server's own tags, and the
+    /// reason when the server refused the login.
+    func testTheJellyfinScreenRendersTheListingOrItsError() async {
+        let service = FakeDownloadsService(library: makeTestDownloadLibrary(self))
+        let track = Song(videoId: JellyfinConfig.idFor(itemId: "item1"), title: "Night Drive", artist: "Neon",
+                         durationText: "3:45", albumName: "Dusk", localUri: "https://jf.example/Audio/item1/stream?static=true")
+        service.remote[.jellyfin] = .success([track])
+        let (model, _) = makeDownloadsTestModel(self, service: service)
+
+        let page = await host(NetworkLibraryScreen(kind: .jellyfin), model: model, settle: 0.6)
+        assertDrew(page)
+        XCTAssertEqual(service.listed, [.jellyfin])
+        XCTAssertEqual(NetworkLibraryKind.jellyfin.browseId, LocalBrowseID.jellyfin)
+        XCTAssertEqual(NetworkLibraryKind.jellyfin.title, JellyfinText.jellyfin)
+
+        service.remote[.jellyfin] = .error("Wrong user name or password")
+        let refused = await host(NetworkLibraryScreen(kind: .jellyfin), model: model, colorScheme: .light, settle: 0.6)
+        assertDrew(refused)
+    }
+
     /// The WebDAV done criterion's last step: upload a download. A name clash waits on the prompt,
     /// the answer is applied, the summary is said, and an open WebDAV page lists again.
     func testUploadingADownloadAsksAboutAClashAndReportsTheSummary() async throws {

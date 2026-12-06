@@ -178,24 +178,67 @@ final class AddonEditorModel {
     }
 }
 
-/// One personal library behind a server: WebDAV or SMB.
+/// One personal library behind a server: WebDAV, SMB or Jellyfin (the last has no Android
+/// counterpart).
 @MainActor
 enum RemoteLibraryKind: String, Identifiable {
-    case webDAV, smb
+    case webDAV, smb, jellyfin
     nonisolated var id: String { rawValue }
 
-    var title: String { self == .webDAV ? L10n.webdav : L10n.smb }
-    var description: String { self == .webDAV ? L10n.webdavDescription : L10n.smbDescription }
-    var symbol: String { self == .webDAV ? "cloud" : "externaldrive.connected.to.line.below" }
-    var listSubtitle: String { self == .webDAV ? L10n.webdavSubtitle : L10n.smbSubtitle }
-    var disconnectTitle: String { self == .webDAV ? L10n.webdavDisconnect : L10n.smbDisconnect }
+    var title: String {
+        switch self {
+        case .webDAV: return L10n.webdav
+        case .smb: return L10n.smb
+        case .jellyfin: return JellyfinText.jellyfin
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .webDAV: return L10n.webdavDescription
+        case .smb: return L10n.smbDescription
+        case .jellyfin: return JellyfinText.editorHelp
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .webDAV: return "cloud"
+        case .smb: return "externaldrive.connected.to.line.below"
+        case .jellyfin: return "play.tv"
+        }
+    }
+
+    var listSubtitle: String {
+        switch self {
+        case .webDAV: return L10n.webdavSubtitle
+        case .smb: return L10n.smbSubtitle
+        case .jellyfin: return JellyfinText.subtitle
+        }
+    }
+
+    var disconnectTitle: String {
+        switch self {
+        case .webDAV: return L10n.webdavDisconnect
+        case .smb: return L10n.smbDisconnect
+        case .jellyfin: return JellyfinText.disconnect
+        }
+    }
 
     func testFailed(_ reason: String) -> String {
-        self == .webDAV ? L10n.webdavTestFailed(reason) : L10n.smbTestFailed(reason)
+        switch self {
+        case .webDAV: return L10n.webdavTestFailed(reason)
+        case .smb: return L10n.smbTestFailed(reason)
+        case .jellyfin: return JellyfinText.testFailed(reason)
+        }
     }
 
     func isConfigured(_ settings: AppSettings) -> Bool {
-        self == .webDAV ? settings.isWebDAVConfigured : settings.isSMBConfigured
+        switch self {
+        case .webDAV: return settings.isWebDAVConfigured
+        case .smb: return settings.isSMBConfigured
+        case .jellyfin: return settings.isJellyfinConfigured
+        }
     }
 
     /// "server · user", "host · share · user", or "not set up".
@@ -208,6 +251,9 @@ enum RemoteLibraryKind: String, Identifiable {
             if !settings.isSMBConfigured { return L10n.smbNotConfigured }
             let base = "\(settings.smbHost) · \(settings.smbShare)"
             return settings.smbUsername.isEmpty ? base : "\(base) · \(settings.smbUsername)"
+        case .jellyfin:
+            if !settings.isJellyfinConfigured { return JellyfinText.notConfigured }
+            return "\(settings.jellyfinUrl) · \(settings.jellyfinUsername)"
         }
     }
 
@@ -228,13 +274,24 @@ enum RemoteLibraryKind: String, Identifiable {
                 ServerField(placeholder: L10n.username, value: settings.smbUsername),
                 ServerField(placeholder: L10n.password, value: settings.smbPassword, kind: .password),
             ]
+        case .jellyfin:
+            return [
+                ServerField(placeholder: JellyfinText.serverUrlHint, value: settings.jellyfinUrl, kind: .url),
+                ServerField(placeholder: L10n.username, value: settings.jellyfinUsername),
+                ServerField(placeholder: L10n.password, value: settings.jellyfinPassword, kind: .password),
+            ]
         }
     }
 
-    /// WebDAV needs its URL; SMB its host and share.
+    /// WebDAV needs its URL; SMB its host and share; Jellyfin its URL and a user name (the
+    /// password may be empty: Jellyfin allows users without one).
     func canSubmit(_ values: [String]) -> Bool {
         let filled = values.map { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        return self == .webDAV ? filled.first == true : filled.count >= 2 && filled[0] && filled[1]
+        switch self {
+        case .webDAV: return filled.first == true
+        case .smb: return filled.count >= 2 && filled[0] && filled[1]
+        case .jellyfin: return filled.count >= 2 && filled[0] && filled[1]
+        }
     }
 
     /// Stores the fields, trimmed (passwords as typed).
@@ -245,11 +302,17 @@ enum RemoteLibraryKind: String, Identifiable {
             settings.configureWebDAV(url: v[0], username: v[1], password: values[2])
         case .smb:
             settings.configureSMB(host: v[0], share: v[1], basePath: v[2], username: v[3], password: values[4])
+        case .jellyfin:
+            settings.configureJellyfin(url: v[0], username: v[1], password: values[2])
         }
     }
 
     func disconnect(_ settings: AppSettings) {
-        self == .webDAV ? settings.clearWebDAV() : settings.clearSMB()
+        switch self {
+        case .webDAV: settings.clearWebDAV()
+        case .smb: settings.clearSMB()
+        case .jellyfin: settings.clearJellyfin()
+        }
     }
 }
 

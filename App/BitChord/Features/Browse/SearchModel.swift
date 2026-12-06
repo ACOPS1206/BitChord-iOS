@@ -77,6 +77,14 @@ final class SearchModel {
     /// the control to leave it stays), and not while typing.
     var showsFilters: Bool { results != nil && !isSuggesting }
 
+    /// Another music source: what was searched, suggested and cached came from the old catalogue.
+    func replaceCatalog(_ next: BrowseCatalog) {
+        catalog = next
+        cache = SearchCache(capacity: Self.cacheEntries)
+        filter = .all
+        onQueryChange("")
+    }
+
     // MARK: - Input
 
     func onQueryChange(_ newValue: String) {

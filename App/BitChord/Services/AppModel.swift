@@ -294,7 +294,10 @@ final class AppModel {
             settings: settings,
             lastPlayed: .standard(),
             partyStash: .standard(),
-            radioSource: InnerTubeRadioSource(repository: repository),
+            radioSource: SourceRadioSource(
+                youTube: InnerTubeRadioSource(repository: repository),
+                jellyfin: { [settings] in await MainActor.run { JellyfinMusicLibrary(settings: settings) } }
+            ),
             sleepTimer: SleepTimer()
         )
         let resolver = streamResolver
@@ -373,7 +376,14 @@ final class AppModel {
         sources.networkSource = { [weak self] song in self?.networkSource(for: song) }
         sources.canSubstitute = { [sourceResolver] request in sourceResolver.canSubstituteForYouTube(request) }
         player.rate = { [weak self] videoId, status in
-            guard let self, await self.innerTube.isSignedIn else { return }
+            guard let self else { return }
+            // A Jellyfin track's rating is its heart: liked is a favourite, anything else isn't.
+            if JellyfinConfig.isJellyfinId(videoId) {
+                guard let library = await self.jellyfinLibrary else { return }
+                try await library.setFavorite(id: videoId, favorite: status == .like)
+                return
+            }
+            guard await self.innerTube.isSignedIn else { return }
             try await self.repository.rate(videoId: videoId, status: status)
         }
         player.versionFinder = { [weak self] song in await self?.otherVersion(of: song) }
@@ -491,6 +501,7 @@ final class AppModel {
             ),
             ReplayObserver(recorder: replayRecorder, enrichment: replayEnrichment),
             YouTubeHistoryObserver(tracker: historyTracker),
+            JellyfinPlayObserver(library: { [weak self] in self?.jellyfinLibrary }),
             WidgetSnapshotObserver(player: player),
             OfflineBackupObserver(backup: offlineBackup, upcoming: { [weak self] in
                 Array((self?.player.queue.state.upcoming ?? []).prefix(AudioStreamCache.queueDepth))
@@ -589,6 +600,11 @@ final class AppModel {
             let source = WebDavAudioSource(fileURL: file, client: WebDavClient(), credentials: credentials)
             return NetworkShareAudioSource(contentInfo: { try await source.contentInfo() }, read: { try await source.read($0) })
         }
+        if let item = JellyfinConfig.itemIdOf(song.videoId), settings.isJellyfinConfigured {
+            let credentials = JellyfinCredentials(url: settings.jellyfinUrl, username: settings.jellyfinUsername, password: settings.jellyfinPassword)
+            let source = JellyfinAudioSource(itemId: item, client: JellyfinClient(), credentials: credentials)
+            return NetworkShareAudioSource(contentInfo: { try await source.contentInfo() }, read: { try await source.read($0) })
+        }
         return nil
     }
 
@@ -646,7 +662,7 @@ final class LockedValue<Value: Sendable>: @unchecked Sendable {
     }
 }
 
-/// NetworkLibrary's SMB and WebDAV byte sources behind AudioCache's protocol ("the app adapts in
+/// NetworkLibrary's SMB, WebDAV and Jellyfin byte sources behind AudioCache's protocol ("the app adapts in
 /// one line" — NetworkLibrary report): the module can't import AudioCache, so the shapes meet here.
 struct NetworkShareAudioSource: AudioRangeDataSource {
     let contentInfoProvider: @Sendable () async throws -> RemoteContentInfo

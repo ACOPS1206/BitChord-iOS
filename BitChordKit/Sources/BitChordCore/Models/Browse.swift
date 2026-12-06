@@ -17,6 +17,7 @@ public enum BrowseType: String, Codable, Hashable, Sendable, CaseIterable {
     /// anything unrecognised returns `fallback`.
     public static func of(browseId: String, fallback: BrowseType = .other) -> BrowseType {
         if browseId.hasPrefix(LocalBrowseID.playlistPrefix) { return .playlist }
+        if let kind = JellyfinBrowseID.kind(of: browseId) { return kind }
         if browseId.hasPrefix("UC") { return .artist }
         if browseId.hasPrefix("MPREb") || browseId.hasPrefix("VLOLAK") || browseId.hasPrefix("OLAK") {
             return .album
@@ -41,9 +42,57 @@ public enum LocalBrowseID {
     public static let webDAV = "local:webdav"
     /// The SMB library root.
     public static let smb = "local:smb"
+    /// The Jellyfin library root. iOS-only: the Android app has no Jellyfin source.
+    public static let jellyfin = "local:jellyfin"
 
     /// Whether `browseId` is any app-local page rather than a YouTube one.
     public static func isLocal(_ browseId: String) -> Bool { browseId.hasPrefix("local:") }
+}
+
+/// Browse ids for Jellyfin's albums, artists, playlists and genres, which have no YouTube shape to
+/// be recognised by: `jellyfin:album:<id>` and so on. A playlist may also arrive as
+/// `VLjellyfin:playlist:<id>`, which is how ``UserPlaylist`` addresses its playlist as a page.
+/// iOS-only (Android has no Jellyfin).
+public enum JellyfinBrowseID {
+    public static let albumPrefix = "jellyfin:album:"
+    public static let artistPrefix = "jellyfin:artist:"
+    public static let playlistPrefix = "jellyfin:playlist:"
+    public static let genrePrefix = "jellyfin:genre:"
+
+    public static func album(_ itemId: String) -> String { albumPrefix + itemId }
+    public static func artist(_ itemId: String) -> String { artistPrefix + itemId }
+    public static func playlist(_ itemId: String) -> String { playlistPrefix + itemId }
+    public static func genre(_ itemId: String) -> String { genrePrefix + itemId }
+
+    private static func stripped(_ browseId: String) -> String {
+        browseId.hasPrefix("VLjellyfin:") ? String(browseId.dropFirst(2)) : browseId
+    }
+
+    /// Whether `browseId` names something on a Jellyfin server.
+    public static func isJellyfin(_ browseId: String) -> Bool {
+        let id = stripped(browseId)
+        return [albumPrefix, artistPrefix, playlistPrefix, genrePrefix].contains { id.hasPrefix($0) }
+    }
+
+    /// The page type of a Jellyfin browse id, nil for any other id. A genre is a page of its own
+    /// kind, which this app draws as a playlist.
+    public static func kind(of browseId: String) -> BrowseType? {
+        let id = stripped(browseId)
+        if id.hasPrefix(albumPrefix) { return .album }
+        if id.hasPrefix(artistPrefix) { return .artist }
+        if id.hasPrefix(playlistPrefix) || id.hasPrefix(genrePrefix) { return .playlist }
+        return nil
+    }
+
+    /// The server's item id behind a Jellyfin browse id, nil for any other id.
+    public static func itemId(of browseId: String) -> String? {
+        let id = stripped(browseId)
+        for prefix in [albumPrefix, artistPrefix, playlistPrefix, genrePrefix] where id.hasPrefix(prefix) {
+            let rest = String(id.dropFirst(prefix.count))
+            return rest.isEmpty ? nil : rest
+        }
+        return nil
+    }
 }
 
 /// A non-track search result or card: album, artist or playlist.

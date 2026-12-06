@@ -2,6 +2,7 @@ import BitChordCore
 import Foundation
 import InnerTube
 import Lyrics
+import NetworkLibrary
 import PlaybackQueue
 import Sources
 import StreamResolution
@@ -104,6 +105,28 @@ struct InnerTubeRadioSource: AutoplayRadioSource {
 
     func radio(seedVideoId: String) async throws -> [Song] {
         try await repository.radio(videoId: seedVideoId)
+    }
+}
+
+/// The station behind AutoPlay and "start radio": YouTube Music's for a YouTube row, and the
+/// Jellyfin server's instant mix for a Jellyfin track, so a library played from Jellyfin carries on
+/// with more of Jellyfin instead of being matched against YouTube.
+struct SourceRadioSource: AutoplayRadioSource {
+    let youTube: InnerTubeRadioSource
+    /// The saved server, read when a station is asked for (nil until one is set up).
+    let jellyfin: @Sendable () async -> JellyfinMusicLibrary?
+
+    func youtubeSeed(for song: Song) async -> String? {
+        if JellyfinConfig.isJellyfinId(song.videoId) { return song.videoId }
+        return await youTube.youtubeSeed(for: song)
+    }
+
+    func radio(seedVideoId: String) async throws -> [Song] {
+        if JellyfinConfig.isJellyfinId(seedVideoId) {
+            guard let library = await jellyfin() else { return [] }
+            return try await library.radio(seed: seedVideoId)
+        }
+        return try await youTube.radio(seedVideoId: seedVideoId)
     }
 }
 

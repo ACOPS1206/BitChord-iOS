@@ -8,6 +8,8 @@ import Foundation
 final class ExploreModel {
     private(set) var state: LoadState<[MoodGenreSection]> = .loading
     private(set) var hasLoaded = false
+    /// Which music source the categories were fetched from (`AppModel.catalogKey`).
+    private(set) var loadedKey: String?
     private var generation = 0
     private var artworkTask: Task<Void, Never>?
 
@@ -15,8 +17,9 @@ final class ExploreModel {
     /// saturating the browse client or holding up the category list.
     static let artworkConcurrency = 4
 
-    func load(_ catalog: BrowseCatalog) async {
+    func load(_ catalog: BrowseCatalog, key: String? = nil) async {
         hasLoaded = true
+        loadedKey = key
         state = .loading
         await fetch(catalog)
     }

@@ -459,14 +459,17 @@ private struct LyricsList: View {
         }
         // Moving now: a wait still under way is for a line this move already covers.
         if catchUpAt != nil { catchUpAt = nil }
-        let runUp = LyricFocus.scrollLeadMs(model.lines, positionMs: clock.positionMs)
+        // The page sets off a run-up ahead of the line (`scrollLeadMs`, which is what moved the focus
+        // here), but the move itself is the spring's own time, not the run-up: Apple Music's lasts
+        // the same however long the silence before the line was.
+        let settle = LyricHandover.settleMs
         let motion = LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
             rowOnScreen: visibleRows.contains(focus),
             leadMs: catchingUp
-                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs, runUpMs: runUp)
-                : runUp
+                ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs, runUpMs: settle)
+                : settle
         )
         placedTrack = trackKey
         followScroll.began(track: trackKey, now: now, duration: Double(motion.durationMs) / 1_000)
@@ -735,7 +738,7 @@ private struct LyricRowButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(LyricRowStyle.scale(pressed: configuration.isPressed, active: active), anchor: alignEnd ? .trailing : .leading)
             .animation(LyricMotion.easing(milliseconds: configuration.isPressed ? 120 : 400, reduceMotion: systemReduceMotion), value: configuration.isPressed)
-            .animation(LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: active)
+            .animation(systemReduceMotion ? LyricMotion.reduced : LyricMotion.scale, value: active)
     }
 }
 
@@ -756,6 +759,7 @@ private struct LyricPickGesture: ViewModifier {
 /// One line of the song: the lead, its translation or romanization, and the answering vocal
 /// under it. They are one row — they scale and dim together, and tapping any of them seeks.
 private struct LyricRow: View {
+    @Environment(AppSettings.self) private var settings
     let line: LyricLine
     let sub: LyricLine?
     let active: Bool
@@ -784,6 +788,10 @@ private struct LyricRow: View {
     let onPick: () -> Void
     let onToggle: () -> Void
 
+    /// The answering vocal under the lead is there while it is sung (and whenever the page is not
+    /// following the singing: plain lyrics, reading by hand), and fades away after.
+    private var backingShown: Bool { LyricRowStyle.backingShown(synced: synced, active: active, browsing: browsing) }
+
     var body: some View {
         let room = LyricsPanelMetrics.glowRoom
         let lead = synced ? LyricTypeface.synced : LyricTypeface.plain
@@ -804,13 +812,15 @@ private struct LyricRow: View {
                     voice(backing.withoutBracketPunctuation(), typeface: .backing, room: 0, glow: 0)
                         .padding(.horizontal, room)
                         .padding(.bottom, room)
-                        .opacity(LyricRowStyle.backingAlpha)
+                        .opacity(backingShown ? LyricRowStyle.backingAlpha : 0)
+                        .animation(LyricMotion.backingReveal(reduceMotion: systemReduceMotion), value: backingShown)
                     if let subBacking = sub?.background, subBacking.text.lyricDiffers(from: backing.text) {
                         voice(subBacking.withoutBracketPunctuation(), typeface: .subBacking, room: 0, glow: 0)
                             .padding(.horizontal, room)
                             .padding(.bottom, room)
                             .offset(y: -LyricsPanelMetrics.subTuck)
-                            .opacity(LyricRowStyle.backingAlpha * LyricRowStyle.subAlpha)
+                            .opacity(backingShown ? LyricRowStyle.backingAlpha * LyricRowStyle.subAlpha : 0)
+                            .animation(LyricMotion.backingReveal(reduceMotion: systemReduceMotion), value: backingShown)
                             .transition(subTransition)
                     }
                 }
@@ -876,7 +886,8 @@ private struct LyricRow: View {
             : LyricRowStyle.litAlpha(synced: synced, sung: sung, active: active)
         return ScaledLyricVoice(
             line: voice,
-            style: LyricVoiceStyle(typeface: typeface, alignEnd: alignEnd, room: room, sweeps: sweeps, rises: rises, feather: active),
+            style: LyricVoiceStyle(typeface: typeface, alignEnd: alignEnd, room: room, sweeps: sweeps,
+                                   characterSync: settings.lyricsCharacterSync, rises: rises, feather: active),
             dimAlpha: dim,
             glowAlpha: glow,
             clock: clock,

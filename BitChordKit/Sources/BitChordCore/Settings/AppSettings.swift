@@ -18,9 +18,9 @@ import Observation
 /// Values are normalised on assignment (clamped ranges, dependent switches), so read the property
 /// back rather than assuming what you wrote stuck.
 ///
-/// Credentials (scrobbler keys and tokens, the Discord token, WebDAV/SMB passwords, the PaxSenix
-/// key, Spotify's sp_dc) are exposed here like any other setting but stored in the Keychain, which
-/// keeps them out of ``exportPrefs()``.
+/// Credentials (scrobbler keys and tokens, the Discord token, WebDAV/SMB/Jellyfin passwords, the
+/// PaxSenix key, Spotify's sp_dc) are exposed here like any other setting but stored in the
+/// Keychain, which keeps them out of ``exportPrefs()``.
 ///
 /// Main-actor isolated: other actors read with `await settings.x`.
 @MainActor
@@ -296,8 +296,9 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
-    /// Shows up to 25 previously played songs above Now playing in the queue.
-    public var showQueueHistory: Bool = false {
+    /// Shows up to 25 previously played songs above Now playing in the queue, out of sight until the
+    /// list is scrolled up (as Apple Music's History is). On by default.
+    public var showQueueHistory: Bool = true {
         didSet { write(.showQueueHistory, showQueueHistory) }
     }
 
@@ -357,6 +358,12 @@ public final class AppSettings {
     /// Blurs unfocused lyric lines, keeping the active line sharp.
     public var lyricsBlur: Bool = true {
         didSet { write(.lyricsBlur, lyricsBlur) }
+    }
+
+    /// Lights a word-synced line letter by letter, the highlight crossing each word at the pace it is
+    /// sung. Off lights each word whole as it starts.
+    public var lyricsCharacterSync: Bool = true {
+        didSet { write(.lyricsCharacterSync, lyricsCharacterSync) }
     }
 
     /// Positive values delay synced lyrics, negative bring them forward. Clamped to ±5 s.
@@ -459,7 +466,7 @@ public final class AppSettings {
         didSet { write(.pinnedPlaylists, pinnedPlaylists.joined(separator: ",")) }
     }
 
-    // MARK: WebDAV and SMB
+    // MARK: WebDAV, SMB and Jellyfin
 
     /// WebDAV server root, trimmed and without a trailing slash. Empty means unconfigured.
     /// Change with ``configureWebDAV(url:username:password:)``.
@@ -498,6 +505,27 @@ public final class AppSettings {
     /// Keychain-backed.
     public private(set) var smbPassword: String = "" {
         didSet { writeCredential(.smbPassword, smbPassword) }
+    }
+
+    /// Jellyfin server root, trimmed and without a trailing slash. Empty means unconfigured.
+    /// Change with ``configureJellyfin(url:username:password:)``.
+    public private(set) var jellyfinUrl: String = "" {
+        didSet { write(.jellyfinUrl, jellyfinUrl) }
+    }
+
+    public private(set) var jellyfinUsername: String = "" {
+        didSet { write(.jellyfinUsername, jellyfinUsername) }
+    }
+
+    /// Keychain-backed.
+    public private(set) var jellyfinPassword: String = "" {
+        didSet { writeCredential(.jellyfinPassword, jellyfinPassword) }
+    }
+
+    /// The source the listener chose for Home, Search and the Library. Read ``activeMusicSource``
+    /// for the one in force: a choice of Jellyfin means nothing while no server is set up.
+    public var musicSource: CatalogSource = .youTubeMusic {
+        didSet { write(.musicSource, musicSource.rawValue) }
     }
 
     // MARK: Scrobbling
@@ -723,6 +751,14 @@ public final class AppSettings {
 
     public var isWebDAVConfigured: Bool { !webdavUrl.isEmpty }
     public var isSMBConfigured: Bool { !smbHost.isEmpty && !smbShare.isEmpty }
+    /// A Jellyfin sign-in needs an address and a user name; the password may be empty.
+    public var isJellyfinConfigured: Bool { !jellyfinUrl.isEmpty && !jellyfinUsername.isEmpty }
+
+    /// ``musicSource``, except that Jellyfin falls back to YouTube Music once its server is
+    /// forgotten, so the app is never left showing a source with nothing behind it.
+    public var activeMusicSource: CatalogSource {
+        musicSource == .jellyfin && isJellyfinConfigured ? .jellyfin : .youTubeMusic
+    }
 
     // MARK: Actions
 
@@ -785,6 +821,18 @@ public final class AppSettings {
 
     public func clearSMB() {
         configureSMB(host: "", share: "", basePath: "", username: "", password: "")
+    }
+
+    /// Saves the Jellyfin connection. The URL is trimmed with trailing slashes removed, the
+    /// username trimmed; the password goes to the Keychain as given ("" forgets it).
+    public func configureJellyfin(url: String, username: String, password: String) {
+        jellyfinUrl = Self.trimTrailingSlashes(url.trimmingCharacters(in: .whitespacesAndNewlines))
+        jellyfinUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        jellyfinPassword = password
+    }
+
+    public func clearJellyfin() {
+        configureJellyfin(url: "", username: "", password: "")
     }
 
     /// Caches who the Discord token belongs to.
@@ -928,7 +976,7 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
-        showQueueHistory = readBool(.showQueueHistory, default: false)
+        showQueueHistory = readBool(.showQueueHistory, default: true)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
@@ -941,6 +989,7 @@ public final class AppSettings {
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
         lyricsBlur = readBool(.lyricsBlur, default: true)
+        lyricsCharacterSync = readBool(.lyricsCharacterSync, default: true)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
         lyricsSources = readLyricsSources()
@@ -967,6 +1016,10 @@ public final class AppSettings {
         smbBasePath = readString(.smbBasePath) ?? ""
         smbUsername = readString(.smbUsername) ?? ""
         smbPassword = readCredential(.smbPassword)
+        jellyfinUrl = readString(.jellyfinUrl) ?? ""
+        jellyfinUsername = readString(.jellyfinUsername) ?? ""
+        jellyfinPassword = readCredential(.jellyfinPassword)
+        musicSource = readEnum(.musicSource, default: .youTubeMusic)
 
         lastfmEnabled = readBool(.lastfmEnabled, default: false)
         lastfmUsername = readString(.lastfmUsername) ?? ""

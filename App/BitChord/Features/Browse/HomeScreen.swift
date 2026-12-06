@@ -28,8 +28,8 @@ struct HomeScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.accounts.isSignedIn {
-                        SignInBanner { model.router.present(.googleSignIn) }
+                    if !model.sourceIsSignedIn {
+                        SignInBanner(onSignIn: { model.router.present(.googleSignIn) }, onJellyfin: { model.router.open(.sources) })
                             .padding(.bottom, 8)
                     }
                     // Each state gets a container of its own. The shell's version switched states
@@ -64,7 +64,7 @@ struct HomeScreen: View {
                 .padding(.bottom, 16)
             }
             .refreshable {
-                await feed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
+                await feed.refresh(model.catalog, listener: model.sourceListenerKey, signedIn: model.sourceIsSignedIn)
             }
         }
         .navigationTitle(L10n.listenNow)
@@ -86,9 +86,10 @@ struct HomeScreen: View {
             }
             #endif
         }
-        .task(id: model.accounts.listenerKey) {
-            // A different listener (sign-in, profile switch, sign-out) gets their own feed.
-            guard !feed.isLoaded(for: model.accounts.listenerKey) else { return }
+        .task(id: model.sourceListenerKey) {
+            // A different listener (sign-in, profile switch, sign-out, or another music source)
+            // gets their own feed.
+            guard !feed.isLoaded(for: model.sourceListenerKey) else { return }
             reload()
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
@@ -143,9 +144,9 @@ struct HomeScreen: View {
     static let recentsTitle = "Recents"
 
     private func reload() {
-        let catalog = model.repository
-        let listener = model.accounts.listenerKey
-        let signedIn = model.accounts.isSignedIn
+        let catalog = model.catalog
+        let listener = model.sourceListenerKey
+        let signedIn = model.sourceIsSignedIn
         onScreen.removeAll()
         // Unstructured, like Android's viewModelScope: leaving the tab mid-load must not cancel
         // the requests and strand the page on its skeleton.
@@ -157,7 +158,7 @@ struct HomeScreen: View {
     private func loadMoreIfNearEnd() {
         guard !feed.loadingMore, feed.continuation != nil, let shelves = feed.state.value else { return }
         guard shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
-        let catalog = model.repository
+        let catalog = model.catalog
         Task { await feed.loadMore(catalog) }
     }
 
@@ -178,19 +179,34 @@ extension HomeShelf {
     var feedKey: String { title.lowercased() }
 }
 
-/// Common.kt's `SignInBanner`: a rounded panel inviting the guest to sign in.
+/// Common.kt's `SignInBanner`: a rounded panel inviting the guest to sign in. On iOS it also names
+/// Jellyfin, the other music source (Sources → Music source), so a first launch without a YouTube
+/// account still points somewhere.
 struct SignInBanner: View {
     let onSignIn: () -> Void
+    let onJellyfin: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Side by side as on Android; at the accessibility text sizes the button drops under the
-        // text, or the pair runs off the screen's edge.
+        VStack(alignment: .leading, spacing: 10) {
+            signInRow
+            jellyfinRow
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, BrowseMetrics.gutter)
+        .padding(.vertical, 8)
+    }
+
+    /// Side by side as on Android; at the accessibility text sizes the button drops under the
+    /// text, or the pair runs off the screen's edge. The row is one control.
+    private var signInRow: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(spacing: 12))
-        layout {
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.signInYoutubeMusic)
                     .font(BrowseFont.title)
@@ -205,17 +221,29 @@ struct SignInBanner: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
         .onTapGesture(perform: onSignIn)
-        .padding(.horizontal, BrowseMetrics.gutter)
-        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onSignIn() }
         .accessibilityIdentifier("home.signInBanner")
+    }
+
+    private var jellyfinRow: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text(JellyfinText.homeBanner)
+                .font(BrowseFont.body)
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(JellyfinText.jellyfin, action: onJellyfin)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("home.jellyfinBanner")
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 import BitChordCore
 import Foundation
 import Integrations
+import NetworkLibrary
 import Playback
 import Replay
 import StreamResolution
@@ -344,6 +345,44 @@ final class YouTubeHistoryObserver: PlaybackEventObserver {
         let tracker = self.tracker
         let seconds = lastPositionSeconds
         Task { await tracker.onPlaybackFinished(positionSeconds: seconds) }
+    }
+}
+
+/// Counts a listen on the Jellyfin server, which is what puts a track in its "recently played" and
+/// "most played" lists (Home and History while Jellyfin is the music source). A play counts once
+/// the track has run for half its length or half a minute, whichever is less, so a skip doesn't.
+@MainActor
+final class JellyfinPlayObserver: PlaybackEventObserver {
+    /// The saved server, read when a play is to be counted (nil until one is set up).
+    private let library: () -> JellyfinMusicLibrary?
+    private var current: String?
+    private var counted = false
+
+    init(library: @escaping () -> JellyfinMusicLibrary?) {
+        self.library = library
+    }
+
+    func playback(didStart song: Song, durationMs: Int64, isPlaying: Bool, previous: Song?, previousListened: Bool, previousPositionMs: Int64) {
+        current = JellyfinConfig.isJellyfinId(song.videoId) ? song.videoId : nil
+        counted = false
+    }
+
+    func playback(progress song: Song, positionMs: Int64, durationMs: Int64, isPlaying: Bool) {
+        guard isPlaying, !counted, let videoId = current, videoId == song.videoId else { return }
+        let threshold = durationMs > 0 ? min(30_000, durationMs / 2) : 30_000
+        guard positionMs >= threshold, let library = library() else { return }
+        counted = true
+        Task {
+            do {
+                try await library.markPlayed(videoId: videoId)
+            } catch {
+                DebugLog.w("Jellyfin", "counting the play of \(videoId) failed", error: error)
+            }
+        }
+    }
+
+    func playbackDidStop() {
+        current = nil
     }
 }
 

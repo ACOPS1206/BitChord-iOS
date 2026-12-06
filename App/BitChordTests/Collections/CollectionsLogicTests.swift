@@ -160,17 +160,19 @@ final class LibraryShelfLogicTests: XCTestCase {
         XCTAssertEqual(shelf.pinnedFirst(["VLgone"]).items.map(\.browseId), ["VLLM", "VL1", "VL2", "VL3"])
     }
 
-    /// The On device shelf: the two device folders, the two shares (saying whether they are set
-    /// up), then each playlist downloaded whole.
+    /// The On device shelf: the two device folders, the network libraries (saying whether they are
+    /// set up), then each playlist downloaded whole.
     func testTheOnDeviceShelfListsTheFoldersSharesAndDownloadedPlaylists() {
         let settings = makeTestSettings()
         let shelf = LibraryShelves.onDevice(settings: settings, downloadedPlaylists: [
             .init(id: "VLPLx", title: "Road trip", subtitle: "", playlist: true, videoIds: ["a"]),
         ])
         XCTAssertEqual(shelf.items.map(\.browseId), [LocalBrowseID.downloads, LocalBrowseID.all, LocalBrowseID.offlineBackup,
-                                                     LocalBrowseID.webDAV, LocalBrowseID.smb, LocalBrowseID.playlistPrefix + "VLPLx"])
+                                                     LocalBrowseID.webDAV, LocalBrowseID.smb, LocalBrowseID.jellyfin,
+                                                     LocalBrowseID.playlistPrefix + "VLPLx"])
         XCTAssertEqual(shelf.items[3].subtitle, L10n.webdavNotConfigured)
-        XCTAssertEqual(shelf.items[5].subtitle, L10n.downloadedPlaylist)
+        XCTAssertEqual(shelf.items[5].subtitle, JellyfinText.notConfigured)
+        XCTAssertEqual(shelf.items[6].subtitle, L10n.downloadedPlaylist)
         // Card → destination: each On device card opens its own page, and the Local music card
         // (`local:all`) opens Local music, not the Downloads folder.
         let destinations: [(browseId: String, route: AppRoute)] = [
@@ -179,6 +181,7 @@ final class LibraryShelfLogicTests: XCTestCase {
             (shelf.items[2].browseId!, .offlineBackup),
             (shelf.items[3].browseId!, .networkLibrary(.webDAV)),
             (shelf.items[4].browseId!, .networkLibrary(.smb)),
+            (shelf.items[5].browseId!, .networkLibrary(.jellyfin)),
         ]
         for (browseId, route) in destinations {
             XCTAssertEqual(AppRoute.browse(browseId), route, "\(browseId) opens \(route)")

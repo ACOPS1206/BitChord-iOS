@@ -183,3 +183,53 @@ public struct WebDavAudioSource: Sendable {
         }
     }
 }
+
+/// A Jellyfin track as a byte source: length, type and ranged reads for the audio cache. The
+/// sign-in and its token are the client's business; nothing here carries a credential.
+public struct JellyfinAudioSource: Sendable {
+    /// The server's item id of the track (`JellyfinConfig.itemIdOf` of the song row's id).
+    public var itemId: String
+    private let client: JellyfinClient
+    private let credentials: JellyfinCredentials
+
+    /// The largest range the cache asks for at once.
+    public var maxRangeBytes: Int64 = 1 * 1024 * 1024
+
+    public init(itemId: String, client: JellyfinClient, credentials: JellyfinCredentials, maxRangeBytes: Int64 = 1 * 1024 * 1024) {
+        self.itemId = itemId
+        self.client = client
+        self.credentials = credentials
+        self.maxRangeBytes = maxRangeBytes
+    }
+
+    public func contentInfo() async throws -> RemoteContentInfo {
+        try await client.audioContentInfo(itemId: itemId, credentials: credentials)
+    }
+
+    public func read(_ range: Range<Int64>) async throws -> Data {
+        try await client.readRange(itemId: itemId, range: range, credentials: credentials)
+    }
+
+    /// `range` as a sequence of pieces, so the player can be fed while a
+    /// range is still arriving.
+    public func stream(_ range: Range<Int64>) -> AsyncThrowingStream<Data, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    var pos = range.lowerBound
+                    while pos < range.upperBound {
+                        try Task.checkCancellation()
+                        let piece = try await read(pos..<(min(pos + maxRangeBytes, range.upperBound)))
+                        if piece.isEmpty { break }
+                        pos += Int64(piece.count)
+                        continuation.yield(piece)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}

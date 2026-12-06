@@ -67,6 +67,7 @@ extension AppSettings {
         // Lyrics
         case syncedLyrics = "synced_lyrics"
         case lyricsBlur = "lyrics_blur"
+        case lyricsCharacterSync = "lyrics_character_sync"
         case lyricsOffsetMs = "lyrics_offset_ms"
         case translationLanguage = "translation_language"
         case lyricsSources = "lyrics_sources"
@@ -93,6 +94,9 @@ extension AppSettings {
         case smbShare = "smb_share"
         case smbBasePath = "smb_base_path"
         case smbUsername = "smb_username"
+        case jellyfinUrl = "jellyfin_url"
+        case jellyfinUsername = "jellyfin_username"
+        case musicSource = "music_source"
 
         // Scrobbling (keys and tokens are credentials, not here)
         case lastfmEnabled = "lastfm_enabled"
@@ -148,7 +152,8 @@ extension AppSettings {
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .searchHistory, .webdavUrl,
-                 .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
+                 .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .jellyfinUrl,
+                 .jellyfinUsername, .musicSource, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
                  .discordButton2Text:
@@ -175,6 +180,7 @@ extension AppSettings {
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"
         case smbPassword = "smb_password"
+        case jellyfinPassword = "jellyfin_password"
     }
 }
 

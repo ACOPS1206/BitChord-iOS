@@ -58,7 +58,7 @@ Where iOS cannot do what Android does, the port uses the closest iOS equivalent 
 - Sign in with a Google account for your YouTube Music library, playlists and history. You can add several accounts and switch between personal and brand profiles.
 - Download tracks for offline play, with metadata and lyrics written into the file.
 - Import your own audio files from the Files app.
-- Play music from SMB and WebDAV shares on your network.
+- Play music from SMB and WebDAV shares and Jellyfin servers on your network, or make your Jellyfin server the music source for the whole app (Home, Search, Library, playlists and favourites) in place of YouTube Music.
 - Export and import settings and listening history as a JSON file.
 
 ### Look and feel
@@ -193,7 +193,7 @@ BitChordKit/              Swift package with all non-UI logic, one module per su
     AutomixAnalyzer       C++ audio analyzer behind a C header
     Lyrics                lyrics providers, parsing, storage and translation
     Downloads             offline downloads, tagging and Files imports
-    NetworkLibrary        SMB and WebDAV libraries
+    NetworkLibrary        SMB, WebDAV and Jellyfin libraries
     ListenTogether        Listen Together client and invite links
     Integrations          Last.fm, ListenBrainz and Discord
     Replay                listening statistics and backup
@@ -228,7 +228,7 @@ Thanks also to the [contributors to BitChord for Android](https://github.com/kus
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists every third-party work in this repository or linked into the app, with its licence. In short:
 
 - [AMSMB2](https://github.com/amosavian/AMSMB2), which wraps libsmb2 (LGPL-2.1), for SMB shares.
-- [ONNX Runtime](https://github.com/microsoft/onnxruntime-swift-package-manager) (MIT) to run the Automix models.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime-swift-package-manager) (MIT) to run the Automix models. Not linked at present: its package repository was removed from GitHub in November 2026. How to link it again if a copy turns up: [docs/ONNX-RUNTIME.md](docs/ONNX-RUNTIME.md); `scripts/check-onnxruntime.sh` tells whether the original address works again.
 - [Orchard](https://github.com/SFG5453/Orchard) by SFG545. The Automix analyzer and several Automix files are ported from Orchard through BitChord for Android and stay under AGPL-3.0.
 - The Beat This! beat model by CPJKU and the Open-Unmix vocals model by Inria and SigSep.
 - Stream resolution follows NewPipe Extractor, InnerTubeX and zemer-cipher; the Discord integration ports Kizzy; the artwork colours port AndroidX Palette and ColorUtils.
