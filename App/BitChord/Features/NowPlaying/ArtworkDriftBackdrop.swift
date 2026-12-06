@@ -87,9 +87,9 @@ struct ArtworkDriftBackdrop: View {
     private var debugLine: String {
         guard bass != nil else { return "bass: no feed" }
         guard tile != nil else { return "bass: no cover" }
-        guard region != nil else { return "bass: no region (cover lacks 2+ colours)" }
+        guard let region else { return "bass: no region (cover is flat)" }
         guard playing else { return "bass: paused" }
-        return "bass: \(beatsHeard) beats, last \(Int(ArtworkBassPulse.strength(of: beat) * 255))"
+        return "bass: \(beatsHeard) beats, last \(Int(ArtworkBassPulse.strength(of: beat) * 255))\(region.weight < 1 ? " (dark part)" : "")"
     }
     #endif
 
@@ -192,7 +192,7 @@ private struct ArtworkDrift: View {
                 .scaleEffect(Self.reduction, anchor: .topLeading)
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .clipped()
-                .opacity(ArtworkBassPulse.peakOpacity * intensity)
+                .opacity(ArtworkBassPulse.peakOpacity * region.weight * intensity)
                 .mask {
                     Canvas { context, size in
                         // A faint floor under the region, so the swell spreads over the whole
