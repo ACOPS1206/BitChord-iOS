@@ -178,41 +178,18 @@ private struct ArtworkDrift: View {
         KeyframeAnimator(initialValue: CGFloat.zero, trigger: beat) { amount in
             let intensity = min(1, max(0, amount))
             if intensity > 0.002 {
-                let zoom = 1 + ArtworkBassPulse.growth * intensity
-                Canvas { context, size in
-                    let resolved = context.resolve(Image(uiImage: tile))
-                    for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
-                        Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
+                ZStack {
+                    swell(masks: region.masks, centroid: region.centroid, intensity: intensity, small: small, full: full, time: time,
+                          growth: ArtworkBassPulse.growth, brightness: ArtworkBassPulse.brightness(gain: region.gain),
+                          opacity: Double(min(0.9, ArtworkBassPulse.peakOpacity * region.weight * region.gain)),
+                          floor: ArtworkBassPulse.spreadFloor)
+                    // The cover's black part, grown on its own and darker, so a skyline or a night
+                    // sky is seen to swell and not only the colours around it.
+                    if let dark = region.dark {
+                        swell(masks: dark.masks, centroid: dark.centroid, intensity: intensity, small: small, full: full, time: time,
+                              growth: ArtworkBassPulse.darkGrowth, brightness: ArtworkBassPulse.darkBrightness,
+                              opacity: ArtworkBassPulse.darkOpacity, floor: 0)
                     }
-                }
-                .frame(width: small.width, height: small.height)
-                .blur(radius: Self.blurRadius / Self.reduction)
-                .saturation(1.25)
-                .brightness(ArtworkBassPulse.brightness(gain: region.gain))
-                .scaleEffect(Self.reduction, anchor: .topLeading)
-                .frame(width: full.width, height: full.height, alignment: .topLeading)
-                .clipped()
-                .opacity(min(0.9, ArtworkBassPulse.peakOpacity * region.weight * region.gain) * intensity)
-                .mask {
-                    Canvas { context, size in
-                        // A faint floor under the region, so the swell spreads over the whole
-                        // backdrop and the region leads it, instead of one tight clump.
-                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(white: ArtworkBassPulse.spreadFloor))
-                        let stages = ArtworkBassPulse.stages(intensity: intensity, count: region.masks.count)
-                        let inner = context.resolve(Image(uiImage: region.masks[stages.lower]))
-                        let outer = context.resolve(Image(uiImage: region.masks[stages.upper]))
-                        var overlay = context
-                        overlay.opacity = stages.blend
-                        for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
-                            Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: region.centroid)
-                            Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: region.centroid)
-                        }
-                    }
-                    .frame(width: small.width, height: small.height)
-                    .blur(radius: 110 / Self.reduction)
-                    .luminanceToAlpha()
-                    .scaleEffect(Self.reduction, anchor: .topLeading)
-                    .frame(width: full.width, height: full.height, alignment: .topLeading)
                 }
             }
         } keyframes: { _ in
@@ -225,6 +202,48 @@ private struct ArtworkDrift: View {
                                                 endControlPoint: .init(x: 0.36, y: 1)))
         }
         .clipped()
+    }
+
+    /// One enlarged copy of the cover, shown only through `masks` (the part's growth stages) and
+    /// `floor`, the faint share of it that reaches the rest of the backdrop.
+    private func swell(masks: [UIImage], centroid: CGPoint, intensity: CGFloat, small: CGSize, full: CGSize, time: TimeInterval,
+                       growth: CGFloat, brightness: Double, opacity: Double, floor: Double) -> some View {
+        let zoom = 1 + growth * intensity
+        return Canvas { context, size in
+            let resolved = context.resolve(Image(uiImage: tile))
+            for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
+                Self.paint(resolved, tile: tile.size, in: context, layer: layer, zoom: zoom, about: centroid)
+            }
+        }
+        .frame(width: small.width, height: small.height)
+        .blur(radius: Self.blurRadius / Self.reduction)
+        .saturation(1.25)
+        .brightness(brightness)
+        .scaleEffect(Self.reduction, anchor: .topLeading)
+        .frame(width: full.width, height: full.height, alignment: .topLeading)
+        .clipped()
+        .opacity(opacity * Double(intensity))
+        .mask {
+            Canvas { context, size in
+                // A faint floor under the region, so the swell spreads over the whole backdrop and
+                // the region leads it, instead of one tight clump.
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(white: floor))
+                let stages = ArtworkBassPulse.stages(intensity: intensity, count: masks.count)
+                let inner = context.resolve(Image(uiImage: masks[stages.lower]))
+                let outer = context.resolve(Image(uiImage: masks[stages.upper]))
+                var overlay = context
+                overlay.opacity = stages.blend
+                for layer in ArtworkDriftLayers.at(size: size, time: time).prefix(1) {
+                    Self.paint(inner, tile: tile.size, in: context, layer: layer, zoom: zoom, about: centroid)
+                    Self.paint(outer, tile: tile.size, in: overlay, layer: layer, zoom: zoom, about: centroid)
+                }
+            }
+            .frame(width: small.width, height: small.height)
+            .blur(radius: 110 / Self.reduction)
+            .luminanceToAlpha()
+            .scaleEffect(Self.reduction, anchor: .topLeading)
+            .frame(width: full.width, height: full.height, alignment: .topLeading)
+        }
     }
 
     /// One layer of `image`, optionally enlarged by `zoom` about `about` (fractions of the tile).
