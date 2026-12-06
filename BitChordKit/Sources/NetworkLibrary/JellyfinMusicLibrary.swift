@@ -298,11 +298,14 @@ public struct JellyfinMusicLibrary: Sendable {
     /// artists on the server.
     public func library() async throws -> LibraryPage {
         async let liked = attempt { try await self.favoriteSongs(limit: 2_000) }
+        async let favoriteSongRows = attempt { try await self.favoriteSongs(limit: Self.shelfSize) }
         async let playlistRows = attempt { try await self.playlistEntities() }
         async let albumRows = attempt { try await self.allAlbums(limit: Self.shelfSize * 2) }
         async let artistRows = attempt { try await self.allArtists(limit: Self.shelfSize * 2) }
         async let favoriteAlbumRows = attempt { try await self.favoriteAlbums(limit: Self.shelfSize) }
         let shelves: [Result<HomeShelf?, Error>] = [
+            // Hearted songs lead, as Liked Music does the YouTube library; "Show all" lists every one.
+            await favoriteSongRows.map { shelf("Favorite songs", songs: $0, more: ShelfID.favoriteSongs) },
             // Opened under the "VL" id, as the YouTube feed's playlists are and as the picker and the
             // rename and delete paths name them, so the store matches a card to its playlist.
             await playlistRows.map { rows in
