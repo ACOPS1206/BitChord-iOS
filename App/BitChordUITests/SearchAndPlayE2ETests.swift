@@ -79,7 +79,7 @@ final class SearchAndPlayE2ETests: XCTestCase {
         let searchTab = app.tabBars.buttons.element(boundBy: 3)
         XCTAssertTrue(searchTab.waitForExistence(timeout: 15))
         searchTab.tap()
-        let field = app.textFields["search.field"]
+        let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(query + "\n")

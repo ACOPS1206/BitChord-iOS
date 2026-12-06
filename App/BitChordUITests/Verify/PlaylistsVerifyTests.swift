@@ -18,8 +18,8 @@ final class PlaylistsVerifyTests: XCTestCase {
         let searchTab = app.tabBars.buttons.element(boundBy: 3)
         XCTAssertTrue(searchTab.waitForExistence(timeout: 15), "no Search tab")
         searchTab.tap()
-        let field = app.textFields["search.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "search.field is missing")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the search field is missing")
         field.typeText("daft punk\n")
 
         let row = app.descendants(matching: .any).matching(identifier: "songRow").firstMatch
@@ -89,8 +89,8 @@ final class PlaylistsVerifyTests: XCTestCase {
         let searchTab = app.tabBars.buttons.element(boundBy: 3)
         XCTAssertTrue(searchTab.waitForExistence(timeout: 10), "no Search tab")
         searchTab.tap()
-        let field = app.textFields["search.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "search.field is missing")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the search field is missing")
         field.typeText("daft punk\n")
 
         let albums = app.descendants(matching: .any).matching(identifier: "search.filter.ALBUMS").firstMatch
