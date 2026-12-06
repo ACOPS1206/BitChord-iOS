@@ -175,6 +175,16 @@ final class ArtworkBassRegionTests: XCTestCase {
         XCTAssertEqual(region.centroid.y, 0.5, accuracy: 0.03)
     }
 
+    func testADarkCoverSwellsMoreThanABrightOne() {
+        let bright = pixels { _, _ in (240, 200, 150, 255) }
+        let dark = pixels { _, _ in (50, 40, 30, 255) }
+        let medium = pixels { _, _ in (102, 80, 60, 255) }
+        XCTAssertEqual(ArtworkBassRegion.gain(for: bright, side: side), 1)
+        XCTAssertEqual(ArtworkBassRegion.gain(for: medium, side: side), 1, accuracy: 1e-6)
+        XCTAssertEqual(ArtworkBassRegion.gain(for: dark, side: side), ArtworkBassRegion.maximumGain, "0.2 of full brightness: 0.4 / 0.2 = 2, held at the cap")
+        XCTAssertEqual(ArtworkBassRegion.gain(for: pixels { _, _ in (0, 0, 0, 0) }, side: side), 1, "see-through: nothing to measure")
+    }
+
     func testOnlyAFreshNewBeatIsDrawn() {
         let event = UInt64(1_000) << 8 | 200
         XCTAssertTrue(ArtworkBassPulse.isNew(event, after: 0, nowMs: 1_100))
