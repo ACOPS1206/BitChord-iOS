@@ -164,7 +164,7 @@ struct AlbumPlaylistScreen: View {
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         return VStack(spacing: 0) {
             DetailArtworkHeaderBackground(artwork: heroArtwork(of: page), palette: palette, artHeight: artHeight,
-                                          reduceBlur: settings.reduceDynamicBlur, canvas: nil)
+                                          reduceBlur: settings.reduceDynamicBlur, canvas: nil, settled: true)
             VStack(spacing: 0) {
                 Text(page.title)
                     .font(.title.weight(.bold))
@@ -205,8 +205,8 @@ struct AlbumPlaylistScreen: View {
         }
     }
 
-    /// Shuffle, the wide Play pill, then the page's own circles: save (where YouTube offers it),
-    /// search this list and More.
+    /// Shuffle, the wide Play pill, then the page's own circles: save (where YouTube offers it) and
+    /// More, which also holds "Search this list".
     private func playlistActionRow(page: DetailPage, songs: [Song]) -> some View {
         let library = store.service.isSignedIn ? page.library : nil
         let size: CGFloat = 50
@@ -223,10 +223,6 @@ struct AlbumPlaylistScreen: View {
                                  size: size, haptic: library.saved ? .toggleOff : .toggleOn, identifier: "detail.library") {
                     Task { await store.toggleLibrary(browseId) }
                 }
-            }
-            CircleIconButton(symbol: searching ? AppSymbol.close : AppSymbol.search,
-                             label: searching ? L10n.closeSearch : L10n.searchThisList, size: size, identifier: "detail.search") {
-                if searching { closeSearch() } else { searching = true }
             }
             CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
                 openPageMenu(page: page, songs: songs)
@@ -436,6 +432,8 @@ struct AlbumPlaylistScreen: View {
 
     private func openPageMenu(page: DetailPage, songs: [Song]) {
         store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page) })
+        // A playlist's search circle lives in this menu.
+        store.pageSearch = page.type == .playlist ? { searching = true } : nil
         model.router.present(.browseActions(BrowseItem(browseId: browseId, title: page.title, subtitle: page.subtitle,
                                                        thumbnailUrl: page.thumbnailUrl, type: page.type)))
     }
