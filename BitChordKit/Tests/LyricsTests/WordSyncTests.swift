@@ -489,11 +489,15 @@ final class WordSyncTests: XCTestCase {
         XCTAssertEqual(settled.bloom, 0, accuracy: 0.001)
     }
 
-    func testTheBloomPeaksPartwayUpAndIsGoneBeforeTheLetterSettles() throws {
+    func testTheBloomComesUpAtOnceStaysWhileTheWordIsHeldAndGoesOutAfterIt() throws {
         let word = try XCTUnwrap(held("golden", 2_000).growingWords.first)
         XCTAssertEqual(word.sample(0, 0).bloom, 0, accuracy: 0.001)
-        XCTAssertGreaterThan(word.sample(0, 800).bloom, 0.3)
-        XCTAssertEqual(word.sample(0, 2_400).bloom, 0, accuracy: 0.001)
+        XCTAssertGreaterThan(word.sample(0, 500).bloom, 0.25, "up within a third of a second")
+        XCTAssertEqual(word.sample(0, 1_900).bloom, word.sample(0, 800).bloom, accuracy: 0.001, "held at its peak while the word is held")
+        XCTAssertGreaterThan(word.sample(0, 2_200).bloom, 0, "easing out after the word ends")
+        XCTAssertLessThan(word.sample(0, 2_200).bloom, word.sample(0, 1_900).bloom)
+        XCTAssertEqual(word.sample(0, 2_400).bloom, 0, accuracy: 0.001, "gone 400 ms after it")
+        XCTAssertGreaterThanOrEqual(word.restsAtMs, 2_400)
     }
 
     func testLettersLeanAwayFromTheMiddleOfTheWordAsItSwells() throws {
