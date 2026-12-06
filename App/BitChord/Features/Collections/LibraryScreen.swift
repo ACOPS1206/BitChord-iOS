@@ -78,15 +78,31 @@ struct LibraryScreen: View {
         // that makes one, so the row is drawn either way.
         if !page.shelves.contains(where: { $0.title == playlistsTitle }) {
             let empty = HomeShelf(title: playlistsTitle, items: [])
-            playlistShelf(empty, pinned: pinned)
+            playlistShelf(withLikedMusic(empty, page: page), pinned: pinned)
         }
         ForEach(Array(page.shelves.enumerated()), id: \.element.title) { _, shelf in
             if shelf.title == playlistsTitle {
-                playlistShelf(shelf.pinnedFirst(pinned), pinned: pinned)
+                playlistShelf(withLikedMusic(shelf, page: page).pinnedFirst(pinned), pinned: pinned)
             } else {
                 LibraryGridShelf(shelf: shelf, onOpen: open, onLongPress: longPress) { showAll(shelf) }
             }
         }
+    }
+
+    /// The Playlists shelf with a Liked Music card at its head when the feed did not bring one.
+    /// YouTube's own list of playlists does not always carry the account's likes, and the Library had
+    /// no other way in to them (their Download all, Play, Shuffle and the rest live on that page).
+    /// Not drawn for a Jellyfin library, whose likes are its own "Favorite songs" shelf.
+    private func withLikedMusic(_ shelf: HomeShelf, page: LibraryPage) -> HomeShelf {
+        guard !model.isJellyfinActive else { return shelf }
+        let ids: Set<String> = [YTMusicRepository.likedMusicBrowseId, "LM"]
+        guard !shelf.items.contains(where: { ids.contains($0.browseId ?? "") }) else { return shelf }
+        var shelf = shelf
+        shelf.items.insert(ShelfItem(title: NSLocalizedString("Liked Music", tableName: nil, bundle: LanguageBundle.current, value: "Liked Music", comment: ""),
+                                     subtitle: NSLocalizedString("Auto playlist", tableName: nil, bundle: LanguageBundle.current, value: "Auto playlist", comment: ""),
+                                     thumbnailUrl: page.likedSongs.first?.thumbnailUrl, videoId: nil,
+                                     browseId: YTMusicRepository.likedMusicBrowseId), at: 0)
+        return shelf
     }
 
     /// The one shelf that can be written to: it leads with the tile that creates a playlist.
@@ -99,6 +115,13 @@ struct LibraryScreen: View {
     }
 
     private func open(_ item: ShelfItem) {
+        // A song card (the Jellyfin library's Favorite songs) plays, as on Home.
+        if let videoId = item.videoId, !videoId.isEmpty {
+            let song = Song(videoId: videoId, title: item.title, artist: InnerTubeParser.artistFromSubtitle(item.subtitle),
+                            thumbnailUrl: item.thumbnailUrl)
+            model.player.playSong(song, source: QueueSource(title: item.title, type: .home))
+            return
+        }
         guard let browse = item.asBrowseItem() else { return }
         model.router.open(AppRoute.browse(browse.browseId, seed: browse))
     }
@@ -106,6 +129,11 @@ struct LibraryScreen: View {
     /// Holding a card (MainActivity's `onBrowseLongPress`): the album or playlist menu. An artist is a
     /// selection of work rather than a running order, so holding one does nothing.
     private func longPress(_ item: ShelfItem) {
+        if let videoId = item.videoId, !videoId.isEmpty {
+            model.router.present(.songActions(Song(videoId: videoId, title: item.title,
+                                                   artist: InnerTubeParser.artistFromSubtitle(item.subtitle), thumbnailUrl: item.thumbnailUrl)))
+            return
+        }
         guard let browse = item.asBrowseItem(), browse.type != .artist, browse.browseId != LocalBrowseID.offlineBackup else { return }
         Haptics.shared.play(.tap)
         model.router.present(.browseActions(browse))
