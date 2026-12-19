@@ -22,6 +22,10 @@ final class LyricsPanelModel {
     /// Where the page is heading — a run-up ahead of the singing, so the words are under your
     /// eye when they land rather than settling after the downbeat.
     private(set) var leadLine = -1
+    /// The rows drawn as the ones being sung: those the page is heading for, and any still being
+    /// sung. As on Apple Music, read off a recording of it, the line just sung dims as the page sets
+    /// off for the next one, not when the next one's first word lands.
+    private(set) var litRows: [Int] = []
     /// Reading by hand: following is suspended, the blur clears and the stack flattens.
     var browsing = false
     /// The list is moving under a finger or a fling.
@@ -40,6 +44,7 @@ final class LyricsPanelModel {
         activeRows = []
         scrollLine = -1
         leadLine = -1
+        litRows = []
     }
 
     /// Re-derives the line-level state for a lyric position. Cheap, and silent unless something
@@ -49,21 +54,53 @@ final class LyricsPanelModel {
             if !activeRows.isEmpty { activeRows = [] }
             if scrollLine != -1 { scrollLine = -1 }
             if leadLine != -1 { leadLine = -1 }
+            if !litRows.isEmpty { litRows = [] }
             return
         }
         let rows = LyricFocus.activeRows(lines, positionMs: positionMs)
         if rows != activeRows { activeRows = rows }
         let scroll = rows.first ?? -1
         if scroll != scrollLine { scrollLine = scroll }
-        let ahead = positionMs + LyricFocus.scrollLeadMs(lines, positionMs: positionMs)
-        let lead = LyricFocus.activeRows(lines, positionMs: ahead).first ?? -1
+        // A run-up ahead of the singing, so the move ends as the next line lands (Android's
+        // leadLine). Held back until this line's last word had been seen whole, the move started
+        // after the next line had landed instead, and the handover restyled every row while the
+        // page was still moving: a pause, then a move with a jump in it.
+        var ahead = positionMs + LyricFocus.scrollLeadMs(lines, positionMs: positionMs)
+        // Never past the next line: a run-up longer than it would head for the one after it, then
+        // turn back as it lands.
+        let next = (LyricFocus.currentIndex(lines, positionMs: positionMs) ?? -1) + 1
+        if lines.indices.contains(next + 1) { ahead = min(ahead, max(lines[next + 1].timeMs - 1, lines[next].timeMs)) }
+        let leading = LyricFocus.activeRows(lines, positionMs: ahead)
+        let lead = leading.first ?? -1
         if lead != leadLine { leadLine = lead }
+        // A break has no words, and lights as it lands. A line with no known end is sung until the
+        // next one lands.
+        let early = leading.filter { !lines[$0].isGap }
+        let singing = rows.filter { !lines[$0].hasKnownEnd || positionMs < lines[$0].endMs }
+        let lit = early.isEmpty ? rows : Array(Set(early).union(singing)).sorted()
+        if lit != litRows { litRows = lit }
     }
 
-    func isActive(_ index: Int) -> Bool { isSynced && activeRows.contains(index) }
+    func isActive(_ index: Int) -> Bool { isSynced && litRows.contains(index) }
 
-    /// Signed distance from the line being sung — brightness can't run ahead of the words.
+    /// Whether row `index` has started being sung. A line the page has moved on to ahead of it is
+    /// active, but one lit whole holds back until then: lit early it would read as sung early.
+    func hasStarted(_ index: Int) -> Bool { isSynced && activeRows.contains(index) }
+
+    /// Line `index` as drawn: knowing when the page moves on from it, so its words settle in the move.
+    func shown(_ index: Int) -> LyricLine {
+        var line = lines[index]
+        line.leavingMs = LyricFocus.leavingMs(lines, index: index)
+        return line
+    }
+
+    /// Signed distance from the line being sung, which says whether a row has been sung: that
+    /// can't run ahead of the words.
     func offset(of index: Int) -> Int { scrollLine < 0 ? 0 : index - scrollLine }
+
+    /// Signed distance from the line the page is heading for, which sets a row's brightness and
+    /// blur: they move with the page.
+    func distance(of index: Int) -> Int { focusLine < 0 ? 0 : index - focusLine }
 }
 
 /// How a row looks for where it sits relative to the singing (the browsing flatten, PRESSED_SCALE,
@@ -103,7 +140,7 @@ enum LyricRowStyle {
     /// playing line.
     static func blur(synced: Bool, active: Bool, browsing: Bool, distance: Int, blurEnabled: Bool) -> CGFloat {
         if !synced || !blurEnabled || browsing || active { return 0 }
-        return falloffBlur[step(forDistance: distance)]
+        return falloffBlur[min(step(forDistance: distance), falloffBlur.count - 1)]
     }
 
     /// Whether a line's background vocal is drawn: while it is sung, and whenever the page is not
@@ -157,6 +194,13 @@ enum LyricMotion {
     /// What iOS's Reduce Motion puts in place of the travel: a short, gentle ease, never a snap.
     static let reduced = Animation.easeInOut(duration: Double(LyricFollow.shortEase.durationMs) / 1_000)
 
+    /// How a row dims and lights as the page moves to a new line: at once, and easing out. Fitted
+    /// to a screen recording of Apple Music on an iPad, where the line left and the line arrived at
+    /// are each half way within about 100 ms and settled by 450 ms.
+    static func handover(reduceMotion: Bool) -> Animation {
+        reduceMotion ? reduced : .timingCurve(0.15, 0.3, 0.15, 0.95, duration: 0.5)
+    }
+
     /// The panel's curve, or the short ease under Reduce Motion. The in-app "Reduce animation"
     /// toggle does not come here: on Android it gates only the glow and the sub-lyric reveal.
     static func easing(milliseconds: Int, reduceMotion: Bool) -> Animation {
@@ -183,7 +227,7 @@ enum LyricMotion {
 enum LyricFollow: Equatable {
     /// The first placement of a track: straight to the line, no travel.
     case jump
-    /// The line is on screen: the run-up's own duration, on the panel's curve.
+    /// The line is on screen: ``LyricFocus/moveMs``, or the run-up where shorter (or the time left, catching up), on the panel’s spring.
     case glide(milliseconds: Int)
     /// The line is somewhere off screen (a seek): the list's own staged scroll.
     case staged
@@ -227,7 +271,7 @@ enum LyricHandover {
     /// Each step after the first is this much of the one before it.
     static let decay = 0.95
     /// How long the page takes to settle onto a line, which is the time the move is given in full.
-    static let settleMs = 750
+    static let settleMs = LyricFocus.moveMs
     /// The page's spring, fitted to Apple Music's scroll (natural frequency in rad/s, damping ratio).
     /// It overshoots by about two percent and comes back, which is the page *arriving* rather than
     /// stopping; the rows read the same spring.
