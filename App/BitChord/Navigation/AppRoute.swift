@@ -87,6 +87,8 @@ enum AppRoute: Hashable {
     case sources
     case account
     case discord
+    /// The connected Spotify account's playlists, or how to connect one.
+    case spotify
     case listenTogether
     case replay
     /// "Show all" on a library shelf.
@@ -115,6 +117,7 @@ enum AppRoute: Hashable {
         if browseId == LocalBrowseID.webDAV { return .networkLibrary(.webDAV) }
         if browseId == LocalBrowseID.offlineBackup { return .offlineBackup }
         if browseId == LocalBrowseID.offlineSaves { return .offlineSaves }
+        if browseId == LibraryShelves.spotifyBrowseID { return .spotify }
         // The device folders are read back out of `LocalFolder.browseId`, so this and the
         // destination's folder can't disagree.
         if let folder = LocalFolder(browseId: browseId) { return .folder(folder) }
@@ -141,6 +144,7 @@ enum AppSheet: Identifiable, Hashable {
     case songActions(Song)
     case browseActions(BrowseItem)
     case playlistPicker([Song])
+    case songInfo(Song)
     case downloadManager
     case lyricsSources
     case lyricsProvider
@@ -150,11 +154,14 @@ enum AppSheet: Identifiable, Hashable {
     case googleSignIn
     /// A party invite opened from a link, awaiting confirmation on the Listen Together screen.
     case partyInvite(code: String, server: String?)
+    /// A newer release of the app.
+    case update(AppUpdate)
 
     var id: String {
         switch self {
         case .songActions(let song): return "song:\(song.id)"
         case .browseActions(let item): return "browse:\(item.browseId)"
+        case .songInfo(let song): return "info:\(song.id)"
         case .playlistPicker(let songs): return "picker:\(songs.map(\.id).joined(separator: ","))"
         case .downloadManager: return "downloadManager"
         case .lyricsSources: return "lyricsSources"
@@ -164,6 +171,7 @@ enum AppSheet: Identifiable, Hashable {
         case .profileSwitcher: return "profileSwitcher"
         case .googleSignIn: return "googleSignIn"
         case .partyInvite(let code, _): return "party:\(code)"
+        case .update(let update): return "update:\(update.buildVersion)"
         }
     }
 }
