@@ -160,19 +160,26 @@ final class LibraryShelfLogicTests: XCTestCase {
         XCTAssertEqual(shelf.pinnedFirst(["VLgone"]).items.map(\.browseId), ["VLLM", "VL1", "VL2", "VL3"])
     }
 
-    /// The On device shelf: the two device folders, the network libraries (saying whether they are
-    /// set up), then each playlist downloaded whole.
+    /// The On device shelf: the two device folders, the two shares (saying whether they are set
+    /// up), each playlist downloaded whole, then each playlist kept on this device.
     func testTheOnDeviceShelfListsTheFoldersSharesAndDownloadedPlaylists() {
         let settings = makeTestSettings()
+        let kept = DevicePlaylist(id: "sp_local_2", title: "Kept", songs: [
+            Song(videoId: "a", title: "A", artist: ""), Song(videoId: "b", title: "B", artist: "", thumbnailUrl: "https://img/b"),
+        ])
         let shelf = LibraryShelves.onDevice(settings: settings, downloadedPlaylists: [
             .init(id: "VLPLx", title: "Road trip", subtitle: "", playlist: true, videoIds: ["a"]),
-        ])
+        ], devicePlaylists: [kept])
         XCTAssertEqual(shelf.items.map(\.browseId), [LocalBrowseID.downloads, LocalBrowseID.all, LocalBrowseID.offlineBackup,
                                                      LocalBrowseID.offlineSaves, LocalBrowseID.webDAV, LocalBrowseID.smb,
-                                                     LocalBrowseID.jellyfin, LocalBrowseID.playlistPrefix + "VLPLx"])
+                                                     LocalBrowseID.jellyfin, LocalBrowseID.playlistPrefix + "VLPLx",
+                                                     LocalBrowseID.devicePlaylistPrefix + "2"])
         XCTAssertEqual(shelf.items[4].subtitle, L10n.webdavNotConfigured)
         XCTAssertEqual(shelf.items[6].subtitle, JellyfinText.notConfigured)
         XCTAssertEqual(shelf.items[7].subtitle, L10n.downloadedPlaylist)
+        XCTAssertEqual(shelf.items[8].title, "Kept")
+        XCTAssertEqual(shelf.items[8].subtitle, L10n.localPlaylistSubtitle(2))
+        XCTAssertEqual(shelf.items[8].thumbnailUrl, "https://img/b")
         // Card → destination: each On device card opens its own page, and the Local music card
         // (`local:all`) opens Local music, not the Downloads folder.
         let destinations: [(browseId: String, route: AppRoute)] = [

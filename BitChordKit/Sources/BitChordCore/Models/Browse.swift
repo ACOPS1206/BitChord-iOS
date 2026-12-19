@@ -36,6 +36,9 @@ public enum LocalBrowseID {
     public static let all = "local:all"
     /// A downloaded collection's page: `playlistPrefix + recordId`.
     public static let playlistPrefix = "local:playlist:"
+    /// A playlist kept on this device (a Spotify import saved here), not a download: its page id
+    /// is this and a timestamp. Android's `sp_local_` ids.
+    public static let devicePlaylistPrefix = playlistPrefix + "sp_local_"
     /// Offline backup: everything already whole on this device.
     public static let offlineBackup = "local:offline"
     /// Offline storage (iOS only): offline mode and what is kept for it.
