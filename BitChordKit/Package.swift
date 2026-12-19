@@ -28,27 +28,20 @@ import PackageDescription
 
 let core: Target.Dependency = "BitChordCore"
 
-// ONNX Runtime runs Automix's two models (Beat This! beats, open-unmix vocals). It is NOT linked
-// by default: microsoft/onnxruntime-swift-package-manager was removed from GitHub in November
-// 2026, so a fresh checkout can no longer resolve it. Without it AutomixModelSession answers nil
-// for every model step (`#if canImport(OnnxRuntimeBindings)`) and Automix plans transitions from
-// the native analyzer alone.
-//
-// To link it again once a source is trusted, set BITCHORD_ONNXRUNTIME to that package's git URL
-// (pinned to 1.24.2) or to the path of a local checkout, whose folder or repository must be named
-// `onnxruntime-swift-package-manager`. See docs/ONNX-RUNTIME.md for the steps and what to verify.
-// The package is a static xcframework with iOS, iOS Simulator and macOS slices.
-let onnxRuntimeLocation = ProcessInfo.processInfo.environment["BITCHORD_ONNXRUNTIME"].flatMap { $0.isEmpty ? nil : $0 }
+// Use the checked-in ONNX Runtime package by default. An explicit override can point SwiftPM
+// at another checkout or at a git mirror pinned to 1.24.2. "disabled" keeps the native analyzer only.
+let onnxRuntimeLocation = ProcessInfo.processInfo.environment["BITCHORD_ONNXRUNTIME"]
+    .flatMap { $0.isEmpty ? nil : $0 } ?? "../Vendor/onnxruntime-swift-package-manager"
 
 let onnxRuntimePackages: [Package.Dependency] = {
-    guard let location = onnxRuntimeLocation else { return [] }
-    if location.hasPrefix("/") || location.hasPrefix(".") || location.hasPrefix("~") {
-        return [.package(path: NSString(string: location).expandingTildeInPath)]
+    guard onnxRuntimeLocation != "disabled" else { return [] }
+    if onnxRuntimeLocation.hasPrefix("/") || onnxRuntimeLocation.hasPrefix(".") || onnxRuntimeLocation.hasPrefix("~") {
+        return [.package(path: NSString(string: onnxRuntimeLocation).expandingTildeInPath)]
     }
-    return [.package(url: location, exact: "1.24.2")]
+    return [.package(url: onnxRuntimeLocation, exact: "1.24.2")]
 }()
 
-let onnxRuntime: [Target.Dependency] = onnxRuntimeLocation == nil
+let onnxRuntime: [Target.Dependency] = onnxRuntimePackages.isEmpty
     ? []
     : [.product(name: "onnxruntime", package: "onnxruntime-swift-package-manager")]
 
@@ -81,6 +74,7 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
 /// `TEST_DEPENDENCY_<NAME>` so the test can compile it out on a manifest without it (`canImport`
 /// alone isn't enough: a sibling's module is built either way).
 let extraTestDependencies: [String: [String]] = [
+    "AudioCache": ["StreamResolution"],
     "Downloads": ["StreamResolution"],
     // The Playback tests name AudioDSP's LoudnessReadout directly (the processor protocol hands one
     // to the engine); declaring it keeps that a contract rather than a transitive accident.
@@ -98,10 +92,10 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "BitChordKit", targets: modules.map(\.name)),
+        .library(name: "BitChordKit", targets: modules.map(\.name) + ["CrashReporting"]),
     ],
     // NetworkLibrary streams SMB shares through AMSMB2 (LGPL-2.1, wraps libsmb2);
-    // every other module stays dependency-free.
+    // Automix runs ONNX Runtime; CrashReporting wraps Sentry (MIT).
     dependencies: [
         .package(url: "https://github.com/amosavian/AMSMB2.git", from: "4.0.0"),
     ] + onnxRuntimePackages,
@@ -114,6 +108,14 @@ let package = Package(
         // multiply is an out-of-line call and one track's analysis takes ten times longer.
         // Never -ffast-math: the analyzer is tuned against exact IEEE behaviour.
         .target(name: "AutomixAnalyzer", cxxSettings: [.unsafeFlags(["-O3"])]),
+        .target(name: "CrashReporting", dependencies: ["Sentry"], linkerSettings: [.linkedLibrary("c++")]),
+        // Sentry's own package makes every build download all seven of its variants (915 MB); this
+        // is the one it calls Sentry. URL and checksum are from its Package.swift at 9.37.0.
+        .binaryTarget(
+            name: "Sentry",
+            url: "https://github.com/getsentry/sentry-cocoa/releases/download/9.37.0/Sentry.xcframework.zip",
+            checksum: "93ce95ade665fa27cc05c9b3e644cc4c9c599b39aaa49dae5b9b79041db30126"
+        ),
         // Shared test helpers (URLProtocol stubs, in-memory stores, fixture loading).
         // Only test targets depend on it; it never ships in the app.
         .target(name: "BitChordTestSupport", dependencies: [core]),
